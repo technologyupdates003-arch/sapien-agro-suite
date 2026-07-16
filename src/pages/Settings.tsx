@@ -85,7 +85,7 @@ function ProfilePanel({ profile, refresh }: { profile: any; refresh: () => Promi
 
 function BranchPanel({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", location: "", phone: "" });
+  const [form, setForm] = useState({ name: "", address: "", phone: "" });
 
   const load = async () => {
     const { data } = await supabase.from("branches").select("*").order("name");
@@ -98,7 +98,7 @@ function BranchPanel({ canWrite }: { canWrite: boolean }) {
     const { error } = await supabase.from("branches").insert(form);
     if (error) return toast.error(error.message);
     toast.success("Branch added");
-    setForm({ name: "", location: "", phone: "" });
+    setForm({ name: "", address: "", phone: "" });
     load();
   };
   const remove = async (id: string) => {
@@ -114,7 +114,7 @@ function BranchPanel({ canWrite }: { canWrite: boolean }) {
       {canWrite && (
         <div className="neu p-4 grid md:grid-cols-4 gap-3">
           <input className="neu-input px-3 py-2 text-sm" placeholder="Branch name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input className="neu-input px-3 py-2 text-sm" placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          <input className="neu-input px-3 py-2 text-sm" placeholder="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           <input className="neu-input px-3 py-2 text-sm" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <button onClick={add} className="neu-primary text-primary-foreground rounded-xl flex items-center justify-center gap-2 text-sm">
             <Plus className="h-4 w-4" /> Add branch
