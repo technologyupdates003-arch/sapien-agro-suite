@@ -253,7 +253,7 @@ export default function Distributor() {
       {openNew && (
         <NewDeliveryModal
           onClose={() => setOpenNew(false)}
-          onSubmit={(p) => createDelivery.mutate(p)}
+          onSubmit={(p: any) => createDelivery.mutate(p)}
           customers={customers}
           branches={branches}
         />
@@ -265,7 +265,7 @@ export default function Distributor() {
           drivers={drivers}
           vehicles={vehicles}
           onClose={() => setOpenAssign(null)}
-          onSubmit={(driver_id, vehicle_id) => assignDelivery.mutate({ id: openAssign.id, driver_id, vehicle_id })}
+          onSubmit={(driver_id: string, vehicle_id: string | null) => assignDelivery.mutate({ id: openAssign.id, driver_id, vehicle_id })}
         />
       )}
     </div>

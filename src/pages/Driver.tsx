@@ -28,6 +28,7 @@ interface Trip {
   id: string;
   started_at: string;
   ended_at: string | null;
+  notes: string | null;
   start_odometer: number | null;
   end_odometer: number | null;
   vehicle_id: string | null;
@@ -295,7 +296,7 @@ export default function Driver() {
         <PODModal
           delivery={openPOD}
           onClose={() => setOpenPOD(null)}
-          onSubmit={(signer, notes, collected, method) =>
+          onSubmit={(signer: string, notes: string, collected: number, method: string) =>
             completeDelivery.mutate({ id: openPOD.id, signer, notes, collected, method })
           }
         />
