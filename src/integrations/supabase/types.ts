@@ -41,6 +41,140 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          customer_id: string
+          id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          received_by: string | null
+          reference: string | null
+          sale_id: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          customer_id: string
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          received_by?: string | null
+          reference?: string | null
+          sale_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          customer_id?: string
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          received_by?: string | null
+          reference?: string | null
+          sale_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_payments_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          address: string | null
+          created_at: string
+          credit_limit: number
+          current_balance: number
+          email: string | null
+          id: string
+          is_active: boolean
+          name: string
+          notes: string | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          credit_limit?: number
+          current_balance?: number
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          credit_limit?: number
+          current_balance?: number
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          mpesa_status: string | null
+          received_by: string | null
+          reference: string | null
+          sale_id: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          method: Database["public"]["Enums"]["payment_method"]
+          mpesa_status?: string | null
+          received_by?: string | null
+          reference?: string | null
+          sale_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          mpesa_status?: string | null
+          received_by?: string | null
+          reference?: string | null
+          sale_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_categories: {
         Row: {
           created_at: string
@@ -333,6 +467,204 @@ export type Database = {
           },
         ]
       }
+      sale_items: {
+        Row: {
+          cost_price: number
+          created_at: string
+          id: string
+          product_id: string
+          product_name: string
+          quantity: number
+          sale_id: string
+          subtotal: number
+          unit_price: number
+        }
+        Insert: {
+          cost_price?: number
+          created_at?: string
+          id?: string
+          product_id: string
+          product_name: string
+          quantity: number
+          sale_id: string
+          subtotal: number
+          unit_price: number
+        }
+        Update: {
+          cost_price?: number
+          created_at?: string
+          id?: string
+          product_id?: string
+          product_name?: string
+          quantity?: number
+          sale_id?: string
+          subtotal?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          amount_paid: number
+          balance_due: number
+          branch_id: string
+          cashier_id: string
+          created_at: string
+          customer_id: string | null
+          discount: number
+          id: string
+          notes: string | null
+          payment_status: Database["public"]["Enums"]["payment_status"]
+          receipt_no: string
+          sale_type: Database["public"]["Enums"]["sale_type"]
+          shift_id: string | null
+          subtotal: number
+          tax: number
+          total: number
+        }
+        Insert: {
+          amount_paid?: number
+          balance_due?: number
+          branch_id: string
+          cashier_id: string
+          created_at?: string
+          customer_id?: string | null
+          discount?: number
+          id?: string
+          notes?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          receipt_no: string
+          sale_type?: Database["public"]["Enums"]["sale_type"]
+          shift_id?: string | null
+          subtotal?: number
+          tax?: number
+          total?: number
+        }
+        Update: {
+          amount_paid?: number
+          balance_due?: number
+          branch_id?: string
+          cashier_id?: string
+          created_at?: string
+          customer_id?: string | null
+          discount?: number
+          id?: string
+          notes?: string | null
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          receipt_no?: string
+          sale_type?: Database["public"]["Enums"]["sale_type"]
+          shift_id?: string | null
+          subtotal?: number
+          tax?: number
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          branch_id: string
+          cashier_id: string
+          closed_at: string | null
+          closing_cash: number | null
+          created_at: string
+          expected_cash: number
+          id: string
+          notes: string | null
+          opened_at: string
+          opening_cash: number
+          status: Database["public"]["Enums"]["shift_status"]
+          total_card: number
+          total_cash: number
+          total_credit: number
+          total_mpesa: number
+          total_sales: number
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          cashier_id: string
+          closed_at?: string | null
+          closing_cash?: number | null
+          created_at?: string
+          expected_cash?: number
+          id?: string
+          notes?: string | null
+          opened_at?: string
+          opening_cash?: number
+          status?: Database["public"]["Enums"]["shift_status"]
+          total_card?: number
+          total_cash?: number
+          total_credit?: number
+          total_mpesa?: number
+          total_sales?: number
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          cashier_id?: string
+          closed_at?: string | null
+          closing_cash?: number | null
+          created_at?: string
+          expected_cash?: number
+          id?: string
+          notes?: string | null
+          opened_at?: string
+          opening_cash?: number
+          status?: Database["public"]["Enums"]["shift_status"]
+          total_card?: number
+          total_cash?: number
+          total_credit?: number
+          total_mpesa?: number
+          total_sales?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_movements: {
         Row: {
           branch_id: string
@@ -471,6 +803,31 @@ export type Database = {
         }
         Returns: boolean
       }
+      process_sale: {
+        Args: {
+          _branch_id: string
+          _customer_id: string
+          _discount: number
+          _items: Json
+          _notes: string
+          _payments: Json
+          _sale_type: Database["public"]["Enums"]["sale_type"]
+          _shift_id: string
+          _tax: number
+        }
+        Returns: Json
+      }
+      record_credit_payment: {
+        Args: {
+          _amount: number
+          _customer_id: string
+          _method: Database["public"]["Enums"]["payment_method"]
+          _notes: string
+          _reference: string
+          _sale_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role:
@@ -480,6 +837,14 @@ export type Database = {
         | "cashier"
         | "distributor"
         | "driver"
+      payment_method:
+        | "cash"
+        | "mpesa"
+        | "card"
+        | "bank_transfer"
+        | "credit"
+        | "other"
+      payment_status: "paid" | "partial" | "credit" | "void"
       product_unit:
         | "gram"
         | "kg"
@@ -495,6 +860,8 @@ export type Database = {
         | "partially_received"
         | "received"
         | "cancelled"
+      sale_type: "cash" | "credit"
+      shift_status: "open" | "closed"
       stock_movement_type:
         | "purchase"
         | "sale"
@@ -640,6 +1007,15 @@ export const Constants = {
         "distributor",
         "driver",
       ],
+      payment_method: [
+        "cash",
+        "mpesa",
+        "card",
+        "bank_transfer",
+        "credit",
+        "other",
+      ],
+      payment_status: ["paid", "partial", "credit", "void"],
       product_unit: [
         "gram",
         "kg",
@@ -657,6 +1033,8 @@ export const Constants = {
         "received",
         "cancelled",
       ],
+      sale_type: ["cash", "credit"],
+      shift_status: ["open", "closed"],
       stock_movement_type: [
         "purchase",
         "sale",
