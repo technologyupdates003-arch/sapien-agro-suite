@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Plus, Trash2, Building2, Tag, User as UserIcon, Save } from "lucide-react";
+import { Plus, Trash2, Building2, Tag, User as UserIcon, Save, Car } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/lib/auth";
 
-type Tab = "profile" | "branches" | "categories";
+type Tab = "profile" | "branches" | "categories" | "vehicles";
 
 export default function Settings() {
   const { profile, refresh, hasAnyRole } = useAuth();
@@ -22,6 +22,7 @@ export default function Settings() {
           { key: "profile", label: "Profile", icon: UserIcon },
           { key: "branches", label: "Branches", icon: Building2 },
           { key: "categories", label: "Categories", icon: Tag },
+          { key: "vehicles", label: "Vehicles", icon: Car },
         ] as { key: Tab; label: string; icon: any }[]).map((t) => (
           <button
             key={t.key}
@@ -38,6 +39,7 @@ export default function Settings() {
       {tab === "profile" && <ProfilePanel profile={profile} refresh={refresh} />}
       {tab === "branches" && <BranchPanel canWrite={isAdmin} />}
       {tab === "categories" && <CategoryPanel canWrite={isAdmin || hasAnyRole(["manager"])} />}
+      {tab === "vehicles" && <VehiclePanel canWrite={isAdmin || hasAnyRole(["manager"])} />}
     </div>
   );
 }
