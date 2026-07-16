@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Plus, Trash2, Building2, Tag, User as UserIcon, Save } from "lucide-react";
+import { Plus, Trash2, Building2, Tag, User as UserIcon, Save, Car } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/lib/auth";
 
-type Tab = "profile" | "branches" | "categories";
+type Tab = "profile" | "branches" | "categories" | "vehicles";
 
 export default function Settings() {
   const { profile, refresh, hasAnyRole } = useAuth();
@@ -22,6 +22,7 @@ export default function Settings() {
           { key: "profile", label: "Profile", icon: UserIcon },
           { key: "branches", label: "Branches", icon: Building2 },
           { key: "categories", label: "Categories", icon: Tag },
+          { key: "vehicles", label: "Vehicles", icon: Car },
         ] as { key: Tab; label: string; icon: any }[]).map((t) => (
           <button
             key={t.key}
@@ -38,6 +39,7 @@ export default function Settings() {
       {tab === "profile" && <ProfilePanel profile={profile} refresh={refresh} />}
       {tab === "branches" && <BranchPanel canWrite={isAdmin} />}
       {tab === "categories" && <CategoryPanel canWrite={isAdmin || hasAnyRole(["manager"])} />}
+      {tab === "vehicles" && <VehiclePanel canWrite={isAdmin || hasAnyRole(["manager"])} />}
     </div>
   );
 }
@@ -202,6 +204,109 @@ function CategoryPanel({ canWrite }: { canWrite: boolean }) {
             )}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function VehiclePanel({ canWrite }: { canWrite: boolean }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [form, setForm] = useState({ plate_no: "", model: "", capacity_kg: "", notes: "" });
+
+  const load = async () => {
+    const { data } = await (supabase as any).from("vehicles").select("*").order("plate_no");
+    setRows(data ?? []);
+  };
+  useEffect(() => { load(); }, []);
+
+  const add = async () => {
+    if (!form.plate_no.trim()) return toast.error("Plate number required");
+    const { error } = await (supabase as any).from("vehicles").insert({
+      plate_no: form.plate_no.trim(),
+      model: form.model || null,
+      capacity_kg: form.capacity_kg ? Number(form.capacity_kg) : null,
+      notes: form.notes || null,
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Vehicle added");
+    setForm({ plate_no: "", model: "", capacity_kg: "", notes: "" });
+    load();
+  };
+
+  const toggle = async (id: string, is_active: boolean) => {
+    const { error } = await (supabase as any).from("vehicles").update({ is_active: !is_active }).eq("id", id);
+    if (error) return toast.error(error.message);
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Delete this vehicle?")) return;
+    const { error } = await (supabase as any).from("vehicles").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Deleted");
+    load();
+  };
+
+  return (
+    <div className="space-y-4">
+      {canWrite && (
+        <div className="neu p-4 grid md:grid-cols-5 gap-3">
+          <input className="neu-input px-3 py-2 text-sm" placeholder="Plate no." value={form.plate_no} onChange={(e) => setForm({ ...form, plate_no: e.target.value })} />
+          <input className="neu-input px-3 py-2 text-sm" placeholder="Model" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+          <input className="neu-input px-3 py-2 text-sm" placeholder="Capacity (kg)" type="number" value={form.capacity_kg} onChange={(e) => setForm({ ...form, capacity_kg: e.target.value })} />
+          <input className="neu-input px-3 py-2 text-sm" placeholder="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          <button onClick={add} className="neu-primary text-primary-foreground rounded-xl flex items-center justify-center gap-2 text-sm">
+            <Plus className="h-4 w-4" /> Add vehicle
+          </button>
+        </div>
+      )}
+      <div className="neu p-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground border-b border-border">
+              <th className="py-2 px-3">Plate</th>
+              <th className="py-2 px-3">Model</th>
+              <th className="py-2 px-3">Capacity</th>
+              <th className="py-2 px-3">Notes</th>
+              <th className="py-2 px-3">Status</th>
+              {canWrite && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr><td colSpan={6} className="py-6 text-center text-muted-foreground text-xs">No vehicles yet.</td></tr>
+            )}
+            {rows.map((v) => (
+              <tr key={v.id} className="border-b border-border/50">
+                <td className="py-2 px-3 font-mono font-medium">{v.plate_no}</td>
+                <td className="py-2 px-3">{v.model ?? "—"}</td>
+                <td className="py-2 px-3">{v.capacity_kg ? `${v.capacity_kg} kg` : "—"}</td>
+                <td className="py-2 px-3 text-xs text-muted-foreground">{v.notes ?? "—"}</td>
+                <td className="py-2 px-3">
+                  {canWrite ? (
+                    <button
+                      onClick={() => toggle(v.id, v.is_active)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${v.is_active ? "bg-[color-mix(in_oklab,var(--success)_20%,transparent)] text-[color:var(--success)]" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {v.is_active ? "Active" : "Inactive"}
+                    </button>
+                  ) : (
+                    <span className={`text-[10px] font-semibold uppercase ${v.is_active ? "text-[color:var(--success)]" : "text-muted-foreground"}`}>
+                      {v.is_active ? "Active" : "Inactive"}
+                    </span>
+                  )}
+                </td>
+                {canWrite && (
+                  <td className="py-2 px-3 text-right">
+                    <button onClick={() => remove(v.id)} className="neu-btn p-2 rounded-lg text-[color:var(--destructive)]">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
