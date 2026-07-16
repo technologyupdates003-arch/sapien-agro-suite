@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Receipt, Search, User, Eye, X } from "lucide-react";
+import { Receipt, Search, User, Eye, X, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
+import { ReceiptPrint } from "@/components/ReceiptPrint";
 import { money, qty, dateTime } from "@/lib/format";
 
 interface SaleRow {
@@ -128,8 +129,14 @@ export default function Sales() {
                 </div>
                 <div className="text-xs text-muted-foreground">{dateTime(detail.created_at)}</div>
               </div>
-              <button onClick={() => setDetail(null)} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+              <div className="flex items-center gap-2">
+                <button onClick={() => window.print()} className="neu-pressable px-3 py-2 text-xs flex items-center gap-1.5">
+                  <Printer className="h-3.5 w-3.5" /> Print
+                </button>
+                <button onClick={() => setDetail(null)} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+              </div>
             </div>
+
 
             <div className="neu-inset-sm p-3 mb-3 flex items-center gap-2 text-sm">
               <User className="h-3.5 w-3.5 text-muted-foreground" />
@@ -173,6 +180,7 @@ export default function Sales() {
               </div>
             )}
           </motion.div>
+          <ReceiptPrint sale={detail} />
         </div>
       )}
     </div>
