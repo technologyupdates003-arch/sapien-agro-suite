@@ -134,6 +134,107 @@ export type Database = {
         }
         Relationships: []
       }
+      deliveries: {
+        Row: {
+          amount_collected: number
+          amount_due: number
+          branch_id: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          delivered_at: string | null
+          delivery_address: string | null
+          dispatched_at: string | null
+          distributor_id: string | null
+          driver_id: string | null
+          id: string
+          notes: string | null
+          pod_notes: string | null
+          pod_signer: string | null
+          sale_id: string | null
+          scheduled_for: string | null
+          status: Database["public"]["Enums"]["delivery_status"]
+          updated_at: string
+          vehicle_id: string | null
+        }
+        Insert: {
+          amount_collected?: number
+          amount_due?: number
+          branch_id?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          delivered_at?: string | null
+          delivery_address?: string | null
+          dispatched_at?: string | null
+          distributor_id?: string | null
+          driver_id?: string | null
+          id?: string
+          notes?: string | null
+          pod_notes?: string | null
+          pod_signer?: string | null
+          sale_id?: string | null
+          scheduled_for?: string | null
+          status?: Database["public"]["Enums"]["delivery_status"]
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Update: {
+          amount_collected?: number
+          amount_due?: number
+          branch_id?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          delivered_at?: string | null
+          delivery_address?: string | null
+          dispatched_at?: string | null
+          distributor_id?: string | null
+          driver_id?: string | null
+          id?: string
+          notes?: string | null
+          pod_notes?: string | null
+          pod_signer?: string | null
+          sale_id?: string | null
+          scheduled_for?: string | null
+          status?: Database["public"]["Enums"]["delivery_status"]
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deliveries_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount: number
@@ -758,6 +859,53 @@ export type Database = {
         }
         Relationships: []
       }
+      trips: {
+        Row: {
+          created_at: string
+          driver_id: string
+          end_odometer: number | null
+          ended_at: string | null
+          id: string
+          notes: string | null
+          start_odometer: number | null
+          started_at: string
+          updated_at: string
+          vehicle_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          driver_id: string
+          end_odometer?: number | null
+          ended_at?: string | null
+          id?: string
+          notes?: string | null
+          start_odometer?: number | null
+          started_at?: string
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          driver_id?: string
+          end_odometer?: number | null
+          ended_at?: string | null
+          id?: string
+          notes?: string | null
+          start_odometer?: number | null
+          started_at?: string
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trips_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -779,6 +927,42 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicles: {
+        Row: {
+          assigned_driver: string | null
+          capacity_kg: number | null
+          created_at: string
+          id: string
+          is_active: boolean
+          model: string | null
+          notes: string | null
+          plate_no: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_driver?: string | null
+          capacity_kg?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model?: string | null
+          notes?: string | null
+          plate_no: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_driver?: string | null
+          capacity_kg?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model?: string | null
+          notes?: string | null
+          plate_no?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -795,6 +979,16 @@ export type Database = {
           _unit_cost?: number
         }
         Returns: string
+      }
+      complete_delivery: {
+        Args: {
+          _amount_collected: number
+          _delivery_id: string
+          _payment_method: Database["public"]["Enums"]["payment_method"]
+          _pod_notes: string
+          _pod_signer: string
+        }
+        Returns: undefined
       }
       has_role: {
         Args: {
@@ -837,6 +1031,13 @@ export type Database = {
         | "cashier"
         | "distributor"
         | "driver"
+      delivery_status:
+        | "pending"
+        | "assigned"
+        | "in_transit"
+        | "delivered"
+        | "failed"
+        | "cancelled"
       payment_method:
         | "cash"
         | "mpesa"
@@ -1006,6 +1207,14 @@ export const Constants = {
         "cashier",
         "distributor",
         "driver",
+      ],
+      delivery_status: [
+        "pending",
+        "assigned",
+        "in_transit",
+        "delivered",
+        "failed",
+        "cancelled",
       ],
       payment_method: [
         "cash",
