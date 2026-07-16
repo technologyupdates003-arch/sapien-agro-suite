@@ -1,5 +1,507 @@
-import { PagePlaceholder } from "@/components/PagePlaceholder";
-import { ShoppingCart } from "lucide-react";
+import { useMemo, useState, useEffect } from "react";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ShoppingCart, Search, Plus, Minus, Trash2, Package, User, X,
+  Banknote, Smartphone, CreditCard as CardIcon, Clock, Printer, Check,
+} from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { money, qty } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
+import { useOpenShift } from "@/hooks/useOpenShift";
+import { Link } from "react-router-dom";
+
+interface ProductLite {
+  id: string;
+  name: string;
+  sku: string | null;
+  unit: string;
+  selling_price: number;
+  cost_price: number;
+  product_categories: { name: string } | null;
+  product_stock: { quantity: number; branch_id: string }[];
+}
+
+interface CartLine {
+  product_id: string;
+  name: string;
+  unit: string;
+  unit_price: number;
+  cost_price: number;
+  quantity: number;
+}
+
+type PayMethod = "cash" | "mpesa" | "card";
+
+interface PayLine {
+  method: PayMethod;
+  amount: string;
+  reference: string;
+}
+
 export default function POS() {
-  return <PagePlaceholder title="POS Terminal" subtitle="Point of Sale — cashier workstation" icon={ShoppingCart} phase="Phase 3" />;
+  const { user } = useAuth();
+  const shift = useOpenShift();
+  const qc = useQueryClient();
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string>("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [customerId, setCustomerId] = useState<string>("");
+  const [discount, setDiscount] = useState("0");
+  const [saleType, setSaleType] = useState<"cash" | "credit">("cash");
+  const [payments, setPayments] = useState<PayLine[]>([{ method: "cash", amount: "", reference: "" }]);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [receipt, setReceipt] = useState<{ receipt_no: string; total: number; balance_due: number } | null>(null);
+
+  const branchId = shift.data?.branch_id ?? null;
+
+  const { data: products = [] } = useQuery<ProductLite[]>({
+    queryKey: ["pos_products", branchId],
+    enabled: !!branchId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id,name,sku,unit,selling_price,cost_price,product_categories(name),product_stock(quantity,branch_id)")
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return (data as unknown as ProductLite[]) ?? [];
+    },
+  });
+
+  const { data: cats = [] } = useQuery({
+    queryKey: ["categories_min"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("product_categories").select("id,name").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const { data: customers = [] } = useQuery({
+    queryKey: ["customers_min"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("customers").select("id,name,current_balance,credit_limit").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const filteredProducts = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (category && p.product_categories?.name !== category) return false;
+      if (!s) return true;
+      return p.name.toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s);
+    });
+  }, [products, search, category]);
+
+  const stockOf = (p: ProductLite) =>
+    (p.product_stock ?? []).filter((r) => r.branch_id === branchId).reduce((s, r) => s + Number(r.quantity), 0);
+
+  const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unit_price, 0), [cart]);
+  const total = Math.max(0, subtotal - (Number(discount) || 0));
+  const paid = useMemo(() => payments.reduce((s, p) => s + (Number(p.amount) || 0), 0), [payments]);
+  const balance = Math.max(0, total - paid);
+
+  useEffect(() => {
+    // Auto-fill first payment amount to total on open
+    if (showCheckout && payments.length === 1 && !payments[0].amount) {
+      setPayments([{ ...payments[0], amount: String(total) }]);
+    }
+  }, [showCheckout]); // eslint-disable-line
+
+  const addToCart = (p: ProductLite) => {
+    const stock = stockOf(p);
+    setCart((prev) => {
+      const idx = prev.findIndex((l) => l.product_id === p.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        const newQty = next[idx].quantity + 1;
+        if (newQty > stock) { toast.error("Insufficient stock"); return prev; }
+        next[idx] = { ...next[idx], quantity: newQty };
+        return next;
+      }
+      if (stock < 1) { toast.error("Out of stock"); return prev; }
+      return [
+        ...prev,
+        {
+          product_id: p.id, name: p.name, unit: p.unit,
+          unit_price: Number(p.selling_price), cost_price: Number(p.cost_price), quantity: 1,
+        },
+      ];
+    });
+  };
+
+  const setLineQty = (id: string, q: number) => {
+    const p = products.find((x) => x.id === id);
+    const stock = p ? stockOf(p) : 0;
+    if (q < 1) return setCart((prev) => prev.filter((l) => l.product_id !== id));
+    if (q > stock) { toast.error("Insufficient stock"); return; }
+    setCart((prev) => prev.map((l) => (l.product_id === id ? { ...l, quantity: q } : l)));
+  };
+
+  const setLinePrice = (id: string, price: number) => {
+    setCart((prev) => prev.map((l) => (l.product_id === id ? { ...l, unit_price: price } : l)));
+  };
+
+  const clearCart = () => {
+    setCart([]); setDiscount("0"); setCustomerId(""); setSaleType("cash");
+    setPayments([{ method: "cash", amount: "", reference: "" }]);
+  };
+
+  const process = useMutation({
+    mutationFn: async () => {
+      if (!branchId || !shift.data) throw new Error("Open a shift first");
+      if (!cart.length) throw new Error("Cart is empty");
+      if (saleType === "credit" && !customerId) throw new Error("Choose a customer for credit sales");
+      if (saleType === "cash" && paid < total) throw new Error("Cash sale not fully paid");
+
+      const payload = {
+        _branch_id: branchId,
+        _shift_id: shift.data.id,
+        _customer_id: customerId || null,
+        _sale_type: saleType,
+        _discount: Number(discount) || 0,
+        _tax: 0,
+        _notes: null,
+        _items: cart.map((l) => ({
+          product_id: l.product_id,
+          product_name: l.name,
+          quantity: l.quantity,
+          unit_price: l.unit_price,
+          cost_price: l.cost_price,
+        })),
+        _payments: payments
+          .filter((p) => Number(p.amount) > 0)
+          .map((p) => ({
+            method: p.method,
+            amount: Number(p.amount),
+            reference: p.reference || null,
+            mpesa_status: p.method === "mpesa" ? "stubbed" : null,
+          })),
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await supabase.rpc("process_sale", payload as any);
+      if (error) throw error;
+      return data as { receipt_no: string; total: number; balance_due: number };
+    },
+    onSuccess: (r) => {
+      toast.success(`Sale ${r.receipt_no} recorded`);
+      setReceipt(r);
+      setShowCheckout(false);
+      clearCart();
+      qc.invalidateQueries({ queryKey: ["pos_products"] });
+      qc.invalidateQueries({ queryKey: ["open_shift"] });
+      qc.invalidateQueries({ queryKey: ["sales"] });
+      qc.invalidateQueries({ queryKey: ["customers"] });
+      qc.invalidateQueries({ queryKey: ["customers_min"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (shift.isLoading) return <div className="p-8 text-center text-muted-foreground">Loading…</div>;
+
+  if (!shift.data) {
+    return (
+      <div className="max-w-lg mx-auto neu p-10 text-center">
+        <div className="neu-primary w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <Clock className="h-6 w-6" />
+        </div>
+        <h2 className="text-xl font-bold mb-2">No open shift</h2>
+        <p className="text-sm text-muted-foreground mb-5">You must open a shift before you can ring up sales.</p>
+        <Link to="/shifts" className="neu-pressable neu-primary px-4 py-2 text-sm font-medium inline-block">
+          Go to shifts
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-[1600px] mx-auto grid lg:grid-cols-[1fr_400px] gap-4 h-[calc(100vh-140px)]">
+      {/* Product panel */}
+      <div className="neu p-4 flex flex-col min-h-0">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="neu-inset-sm flex items-center gap-2 px-3 py-2 flex-1 min-w-[220px]">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search products by name or SKU…"
+              className="flex-1 bg-transparent outline-none text-sm" autoFocus />
+          </div>
+          <select className="neu-input max-w-[180px]" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {cats.map((c: { id: string; name: string }) => (
+              <option key={c.id} value={c.name}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pr-1 -mr-1 flex-1">
+          {filteredProducts.map((p) => {
+            const stock = stockOf(p);
+            const out = stock <= 0;
+            return (
+              <button
+                key={p.id}
+                disabled={out}
+                onClick={() => addToCart(p)}
+                className={`neu-pressable p-3 text-left disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <div className="neu-inset-sm w-9 h-9 rounded-lg flex items-center justify-center mb-2">
+                  <Package className="h-4 w-4 text-primary" />
+                </div>
+                <div className="text-sm font-semibold line-clamp-2 min-h-[2.5rem]">{p.name}</div>
+                <div className="text-[10px] uppercase text-muted-foreground mt-0.5">{p.unit}</div>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="font-bold text-primary">{money(p.selling_price)}</span>
+                  <span className={`text-[10px] font-semibold ${out ? "text-destructive" : "text-muted-foreground"}`}>
+                    {out ? "OUT" : `${qty(stock)} left`}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+          {filteredProducts.length === 0 && (
+            <div className="col-span-full text-center text-muted-foreground py-10 text-sm">No products match.</div>
+          )}
+        </div>
+      </div>
+
+      {/* Cart panel */}
+      <div className="neu p-4 flex flex-col min-h-0">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <ShoppingCart className="h-4 w-4 text-primary" />
+            <h3 className="font-bold">Current sale</h3>
+          </div>
+          {cart.length > 0 && (
+            <button onClick={clearCart} className="text-xs text-destructive neu-pressable px-2 py-1">Clear</button>
+          )}
+        </div>
+
+        <div className="mb-3">
+          <select className="neu-input text-sm" value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}>
+            <option value="">Walk-in customer</option>
+            {customers.map((c: { id: string; name: string; current_balance: number }) => (
+              <option key={c.id} value={c.id}>{c.name}{c.current_balance > 0 ? ` — owes ${money(c.current_balance)}` : ""}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-2">
+          {cart.length === 0 && (
+            <div className="text-center text-muted-foreground py-10 text-sm">Tap products to add to cart.</div>
+          )}
+          <AnimatePresence>
+            {cart.map((l) => (
+              <motion.div
+                key={l.product_id}
+                initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}
+                className="neu-inset-sm p-3"
+              >
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold truncate">{l.name}</div>
+                    <div className="text-xs text-muted-foreground">{l.unit}</div>
+                  </div>
+                  <button className="neu-pressable p-1 text-destructive"
+                    onClick={() => setLineQty(l.product_id, 0)}>
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <button className="neu-pressable w-7 h-7 flex items-center justify-center"
+                      onClick={() => setLineQty(l.product_id, l.quantity - 1)}>
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <input type="number" step="0.001" value={l.quantity}
+                      onChange={(e) => setLineQty(l.product_id, Number(e.target.value))}
+                      className="neu-input w-16 text-center py-1 text-sm" />
+                    <button className="neu-pressable w-7 h-7 flex items-center justify-center"
+                      onClick={() => setLineQty(l.product_id, l.quantity + 1)}>
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <span className="text-xs text-muted-foreground">×</span>
+                  <input type="number" step="0.01" value={l.unit_price}
+                    onChange={(e) => setLinePrice(l.product_id, Number(e.target.value))}
+                    className="neu-input w-24 text-right py-1 text-sm" />
+                  <div className="ml-auto text-sm font-bold">
+                    {money(l.quantity * l.unit_price)}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-border/50 space-y-1.5 text-sm">
+          <Row label="Subtotal" value={money(subtotal)} />
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Discount</span>
+            <input type="number" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)}
+              className="neu-input w-24 text-right py-1 text-sm" />
+          </div>
+          <div className="flex items-center justify-between text-lg pt-2">
+            <span className="font-semibold">Total</span>
+            <span className="font-bold text-primary">{money(total)}</span>
+          </div>
+        </div>
+
+        <button
+          disabled={cart.length === 0}
+          onClick={() => setShowCheckout(true)}
+          className="neu-pressable neu-primary mt-3 py-3 font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <Check className="h-4 w-4" /> Charge {money(total)}
+        </button>
+      </div>
+
+      {/* Checkout */}
+      {showCheckout && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
+            className="neu bg-background w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Payment</h2>
+              <button onClick={() => setShowCheckout(false)} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              {(["cash", "credit"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setSaleType(t)}
+                  className={`neu-pressable py-2 text-sm font-medium capitalize ${saleType === t ? "neu-primary" : ""}`}
+                >
+                  {t === "cash" ? "Immediate" : "On credit"}
+                </button>
+              ))}
+            </div>
+
+            {saleType === "credit" && !customerId && (
+              <div className="neu-inset-sm p-3 mb-4 text-xs text-destructive flex items-center gap-2">
+                <User className="h-3 w-3" /> Choose a customer in the cart panel first.
+              </div>
+            )}
+
+            <div className="space-y-2 mb-4">
+              {payments.map((p, i) => (
+                <div key={i} className="neu-inset-sm p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <select className="neu-input flex-1 text-sm py-1.5" value={p.method}
+                      onChange={(e) => {
+                        const c = [...payments]; c[i] = { ...p, method: e.target.value as PayMethod }; setPayments(c);
+                      }}>
+                      <option value="cash">Cash</option>
+                      <option value="mpesa">M-Pesa</option>
+                      <option value="card">Card</option>
+                    </select>
+                    {payments.length > 1 && (
+                      <button onClick={() => setPayments(payments.filter((_, x) => x !== i))}
+                        className="neu-pressable p-1.5 text-destructive"><X className="h-3 w-3" /></button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" step="0.01" placeholder="Amount" className="neu-input text-sm py-1.5"
+                      value={p.amount} onChange={(e) => {
+                        const c = [...payments]; c[i] = { ...p, amount: e.target.value }; setPayments(c);
+                      }} />
+                    <input placeholder={p.method === "mpesa" ? "M-Pesa code (stub)" : "Reference"}
+                      className="neu-input text-sm py-1.5"
+                      value={p.reference} onChange={(e) => {
+                        const c = [...payments]; c[i] = { ...p, reference: e.target.value }; setPayments(c);
+                      }} />
+                  </div>
+                  {p.method === "mpesa" && (
+                    <div className="mt-2 text-[10px] text-muted-foreground flex items-center gap-1">
+                      <Smartphone className="h-3 w-3" /> STK Push not live yet — payment recorded as stubbed.
+                    </div>
+                  )}
+                </div>
+              ))}
+              <button onClick={() => setPayments([...payments, { method: "cash", amount: "", reference: "" }])}
+                className="neu-pressable w-full py-2 text-xs flex items-center justify-center gap-1">
+                <Plus className="h-3 w-3" /> Split payment
+              </button>
+            </div>
+
+            <div className="neu-inset-sm p-3 mb-4 space-y-1 text-sm">
+              <Row label="Total due" value={money(total)} />
+              <Row label="Paid" value={money(paid)} />
+              <Row label={saleType === "credit" ? "On credit" : "Change"}
+                value={money(saleType === "credit" ? balance : Math.max(0, paid - total))}
+                emphasize />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 mb-4 text-xs">
+              <QuickPay label="Cash" icon={Banknote} onClick={() => setPayments([{ method: "cash", amount: String(total), reference: "" }])} />
+              <QuickPay label="M-Pesa" icon={Smartphone} onClick={() => setPayments([{ method: "mpesa", amount: String(total), reference: "" }])} />
+              <QuickPay label="Card" icon={CardIcon} onClick={() => setPayments([{ method: "card", amount: String(total), reference: "" }])} />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button className="neu-pressable px-4 py-2 text-sm" onClick={() => setShowCheckout(false)}>Cancel</button>
+              <button
+                disabled={process.isPending || (saleType === "cash" && paid < total) || (saleType === "credit" && !customerId)}
+                onClick={() => process.mutate()}
+                className="neu-pressable neu-primary px-4 py-2 text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+              >
+                {process.isPending ? "Processing…" : <><Check className="h-4 w-4" /> Complete sale</>}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Receipt */}
+      {receipt && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
+            className="neu bg-background w-full max-w-sm p-6 text-center">
+            <div className="w-14 h-14 rounded-full bg-[color-mix(in_oklab,var(--success)_20%,transparent)] text-[color:var(--success)] flex items-center justify-center mx-auto mb-3">
+              <Check className="h-7 w-7" />
+            </div>
+            <h2 className="text-xl font-bold">Sale complete</h2>
+            <p className="text-sm text-muted-foreground mb-3">Receipt {receipt.receipt_no}</p>
+            <div className="text-3xl font-extrabold text-primary mb-1">{money(receipt.total)}</div>
+            {receipt.balance_due > 0 && (
+              <p className="text-xs text-[color:var(--warning)] mb-3">On credit: {money(receipt.balance_due)}</p>
+            )}
+            <div className="flex gap-2 mt-4">
+              <button className="neu-pressable flex-1 py-2 text-sm flex items-center justify-center gap-1"
+                onClick={() => window.print()}>
+                <Printer className="h-3 w-3" /> Print
+              </button>
+              <button className="neu-pressable neu-primary flex-1 py-2 text-sm font-semibold"
+                onClick={() => setReceipt(null)}>
+                New sale
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={emphasize ? "font-bold text-primary" : "font-medium"}>{value}</span>
+    </div>
+  );
+}
+
+function QuickPay({ label, icon: Icon, onClick }: { label: string; icon: React.ComponentType<{ className?: string }>; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="neu-pressable py-2 flex flex-col items-center gap-1">
+      <Icon className="h-4 w-4 text-primary" />
+      <span>{label}</span>
+    </button>
+  );
 }
