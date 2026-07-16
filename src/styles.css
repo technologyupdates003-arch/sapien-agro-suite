@@ -204,3 +204,15 @@
   background-clip: text;
   color: transparent;
 }
+@utility neu-input {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: var(--shadow-neu-inset-sm);
+  font-size: 0.875rem;
+  outline: none;
+  border: none;
+  transition: box-shadow 150ms ease;
+  &:focus { box-shadow: var(--shadow-neu-inset-sm), 0 0 0 2px color-mix(in oklab, var(--primary) 30%, transparent); }
+}
