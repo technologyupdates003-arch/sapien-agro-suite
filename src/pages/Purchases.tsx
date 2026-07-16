@@ -168,7 +168,6 @@ export default function Purchases() {
           _quantity: outstanding,
           _unit_cost: it.unit_cost,
           _reference: po.order_no,
-          _notes: null,
         });
         if (mErr) throw mErr;
         const { error: uErr } = await supabase

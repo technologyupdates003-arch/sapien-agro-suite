@@ -102,9 +102,8 @@ export default function Inventory() {
         _branch_id: adj.branch_id,
         _movement_type: "adjustment",
         _quantity: q,
-        _unit_cost: null,
         _reference: "manual",
-        _notes: adj.notes || null,
+        ...(adj.notes ? { _notes: adj.notes } : {}),
       });
       if (error) throw error;
     },
