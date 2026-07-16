@@ -126,7 +126,7 @@ function BranchPanel({ canWrite }: { canWrite: boolean }) {
           <thead>
             <tr className="text-left text-muted-foreground border-b border-border">
               <th className="py-2 px-3">Name</th>
-              <th className="py-2 px-3">Location</th>
+              <th className="py-2 px-3">Address</th>
               <th className="py-2 px-3">Phone</th>
               {canWrite && <th />}
             </tr>
@@ -135,7 +135,7 @@ function BranchPanel({ canWrite }: { canWrite: boolean }) {
             {rows.map((b) => (
               <tr key={b.id} className="border-b border-border/50">
                 <td className="py-2 px-3 font-medium">{b.name}</td>
-                <td className="py-2 px-3">{b.location ?? "—"}</td>
+                <td className="py-2 px-3">{b.address ?? "—"}</td>
                 <td className="py-2 px-3">{b.phone ?? "—"}</td>
                 {canWrite && (
                   <td className="py-2 px-3 text-right">
