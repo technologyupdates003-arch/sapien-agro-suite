@@ -1,23 +1,106 @@
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   DollarSign, TrendingUp, ShoppingBag, Package, AlertTriangle,
   CreditCard, Users, Receipt,
 } from "lucide-react";
+import {
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
+  BarChart, Bar,
+} from "recharts";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { money } from "@/lib/format";
 
-const STATS = [
-  { label: "Today's Sales", value: "KSh 0", icon: DollarSign, tone: "primary" },
-  { label: "Gross Profit", value: "KSh 0", icon: TrendingUp, tone: "success" },
-  { label: "Transactions", value: "0", icon: Receipt, tone: "default" },
-  { label: "Average Basket", value: "KSh 0", icon: ShoppingBag, tone: "default" },
-  { label: "Stock Value", value: "KSh 0", icon: Package, tone: "default" },
-  { label: "Low Stock", value: "0", icon: AlertTriangle, tone: "warning" },
-  { label: "Pending Credits", value: "KSh 0", icon: CreditCard, tone: "default" },
-  { label: "Active Customers", value: "0", icon: Users, tone: "default" },
-];
+interface Stats {
+  todaySales: number;
+  grossProfit: number;
+  txns: number;
+  avgBasket: number;
+  stockValue: number;
+  lowStock: number;
+  pendingCredits: number;
+  activeCustomers: number;
+}
 
 export default function Dashboard() {
   const { profile } = useAuth();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [trend, setTrend] = useState<{ day: string; total: number }[]>([]);
+  const [top, setTop] = useState<{ name: string; qty: number }[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+      const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6); weekAgo.setHours(0, 0, 0, 0);
+
+      const [salesToday, salesWeek, itemsWeek, stock, custs] = await Promise.all([
+        supabase.from("sales").select("total,amount_paid,balance_due").gte("created_at", startOfDay.toISOString()),
+        supabase.from("sales").select("total,created_at").gte("created_at", weekAgo.toISOString()),
+        supabase.from("sale_items").select("product_name,quantity,unit_price,cost_price,created_at").gte("created_at", weekAgo.toISOString()),
+        supabase.from("product_stock").select("quantity,product:products(cost_price,reorder_level)"),
+        supabase.from("customers").select("id,current_balance"),
+      ]);
+
+      const today = salesToday.data ?? [];
+      const todayTotal = today.reduce((s, r: any) => s + Number(r.total), 0);
+      const items = (itemsWeek.data ?? []) as any[];
+      const profit = items
+        .filter((i) => new Date(i.created_at) >= startOfDay)
+        .reduce((s, i) => s + (Number(i.unit_price) - Number(i.cost_price)) * Number(i.quantity), 0);
+      const stockRows = (stock.data ?? []) as any[];
+      const stockValue = stockRows.reduce((s, r) => s + Number(r.quantity) * Number(r.product?.cost_price ?? 0), 0);
+      const lowStock = stockRows.filter((r) => Number(r.quantity) <= Number(r.product?.reorder_level ?? 0)).length;
+      const customers = (custs.data ?? []) as any[];
+      const pending = customers.reduce((s, c) => s + Number(c.current_balance ?? 0), 0);
+
+      setStats({
+        todaySales: todayTotal,
+        grossProfit: profit,
+        txns: today.length,
+        avgBasket: today.length ? todayTotal / today.length : 0,
+        stockValue,
+        lowStock,
+        pendingCredits: pending,
+        activeCustomers: customers.filter((c) => Number(c.current_balance) > 0).length,
+      });
+
+      // 7-day trend
+      const byDay = new Map<string, number>();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i); d.setHours(0, 0, 0, 0);
+        byDay.set(d.toISOString().slice(0, 10), 0);
+      }
+      (salesWeek.data ?? []).forEach((r: any) => {
+        const key = new Date(r.created_at).toISOString().slice(0, 10);
+        byDay.set(key, (byDay.get(key) ?? 0) + Number(r.total));
+      });
+      setTrend(Array.from(byDay.entries()).map(([day, total]) => ({
+        day: new Date(day).toLocaleDateString("en-KE", { weekday: "short" }),
+        total,
+      })));
+
+      // Top products
+      const topMap = new Map<string, number>();
+      items.forEach((i) => topMap.set(i.product_name, (topMap.get(i.product_name) ?? 0) + Number(i.quantity)));
+      setTop(Array.from(topMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([name, qty]) => ({ name, qty })));
+    })();
+  }, []);
+
+  const cards = useMemo(() => [
+    { label: "Today's Sales", value: money(stats?.todaySales ?? 0), icon: DollarSign, tone: "primary" },
+    { label: "Gross Profit", value: money(stats?.grossProfit ?? 0), icon: TrendingUp, tone: "success" },
+    { label: "Transactions", value: String(stats?.txns ?? 0), icon: Receipt, tone: "default" },
+    { label: "Average Basket", value: money(stats?.avgBasket ?? 0), icon: ShoppingBag, tone: "default" },
+    { label: "Stock Value", value: money(stats?.stockValue ?? 0), icon: Package, tone: "default" },
+    { label: "Low Stock", value: String(stats?.lowStock ?? 0), icon: AlertTriangle, tone: "warning" },
+    { label: "Pending Credits", value: money(stats?.pendingCredits ?? 0), icon: CreditCard, tone: "default" },
+    { label: "Active Debtors", value: String(stats?.activeCustomers ?? 0), icon: Users, tone: "default" },
+  ], [stats]);
+
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
@@ -34,7 +117,7 @@ export default function Dashboard() {
       </motion.div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-        {STATS.map((s, i) => (
+        {cards.map((s, i) => (
           <motion.div
             key={s.label}
             initial={{ opacity: 0, y: 12 }}
@@ -76,8 +159,35 @@ export default function Dashboard() {
               <p className="text-xs text-muted-foreground">Last 7 days</p>
             </div>
           </div>
-          <div className="h-56 flex items-center justify-center text-sm text-muted-foreground neu-inset-sm">
-            Charts populate once you record your first sale.
+          <div className="h-64">
+            {trend.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-sm text-muted-foreground neu-inset-sm rounded-xl">
+                Loading…
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trend} margin={{ left: -10, right: 10, top: 10 }}>
+                  <defs>
+                    <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                  <XAxis dataKey="day" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--card)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                    }}
+                    formatter={(v: any) => money(Number(v))}
+                  />
+                  <Area type="monotone" dataKey="total" stroke="var(--primary)" strokeWidth={2} fill="url(#salesFill)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </motion.div>
 
@@ -89,8 +199,27 @@ export default function Dashboard() {
         >
           <h3 className="font-semibold mb-1">Top selling products</h3>
           <p className="text-xs text-muted-foreground mb-4">This week</p>
-          <div className="h-56 flex items-center justify-center text-sm text-muted-foreground neu-inset-sm">
-            No sales yet.
+          <div className="h-64">
+            {top.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-sm text-muted-foreground neu-inset-sm rounded-xl">
+                No sales yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={top} layout="vertical" margin={{ left: 10, right: 10 }}>
+                  <XAxis type="number" hide />
+                  <YAxis dataKey="name" type="category" width={110} stroke="var(--muted-foreground)" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--card)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                    }}
+                  />
+                  <Bar dataKey="qty" fill="var(--primary)" radius={[0, 8, 8, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </motion.div>
       </div>
