@@ -196,7 +196,20 @@ export default function Products() {
               <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">Loading…</td></tr>
             )}
             {!isLoading && filtered.length === 0 && (
-              <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No products.</td></tr>
+              <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">
+                <div className="flex flex-col items-center gap-3">
+                  <Package className="h-10 w-10 opacity-40" />
+                  <div>No products yet.</div>
+                  {canManage && (
+                    <button
+                      className="neu-success px-4 py-2 flex items-center gap-2 text-sm font-semibold text-white"
+                      onClick={() => { setForm(empty); setOpenForm(true); }}
+                    >
+                      <Plus className="h-4 w-4" /> Add your first product
+                    </button>
+                  )}
+                </div>
+              </td></tr>
             )}
             {filtered.map((p) => {
               const onHand = (p.product_stock ?? []).reduce((s, r) => s + Number(r.quantity), 0);
