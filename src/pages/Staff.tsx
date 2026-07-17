@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Shield, User as UserIcon, Check } from "lucide-react";
+import { Shield, User as UserIcon, Check, UserPlus, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth, type AppRole } from "@/lib/auth";
 import { dateShort } from "@/lib/format";
+import { createStaff } from "@/lib/staff.functions";
 
 const ALL_ROLES: AppRole[] = ["super_admin", "admin", "manager", "cashier", "distributor", "driver"];
+const ASSIGNABLE_ROLES: AppRole[] = ["admin", "manager", "cashier", "distributor", "driver"];
 
 interface Row {
   id: string;
@@ -27,6 +30,42 @@ export default function Staff() {
   const [rows, setRows] = useState<Row[]>([]);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    phone: "",
+    password: "",
+    role: "cashier" as AppRole,
+    branch_id: "",
+  });
+  const createStaffFn = useServerFn(createStaff);
+
+  const submitNewStaff = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await createStaffFn({
+        data: {
+          full_name: form.full_name,
+          email: form.email,
+          phone: form.phone,
+          password: form.password,
+          role: form.role,
+          branch_id: form.branch_id || null,
+        },
+      });
+      toast.success("Staff account created");
+      setShowAdd(false);
+      setForm({ full_name: "", email: "", phone: "", password: "", role: "cashier", branch_id: "" });
+      load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -83,10 +122,76 @@ export default function Staff() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      <PageHeader
-        title="Staff & Roles"
-        subtitle={canManage ? "Manage staff access, roles and branch assignments" : "View-only"}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader
+          title="Staff & Roles"
+          subtitle={canManage ? "Manage staff access, roles and branch assignments" : "View-only"}
+        />
+        {canManage && (
+          <button
+            onClick={() => setShowAdd(true)}
+            className="neu-success px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-white"
+          >
+            <UserPlus className="h-4 w-4" /> Add Staff
+          </button>
+        )}
+      </div>
+
+      {showAdd && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="neu bg-background w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold">Create staff account</h2>
+              <button onClick={() => setShowAdd(false)} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3">
+              <NewField label="Full name" value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} />
+              <NewField label="Email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+              <NewField label="Phone number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+              <NewField label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
+              <label className="block">
+                <span className="text-xs font-medium text-muted-foreground mb-1.5 block">Role</span>
+                <select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value as AppRole })}
+                  className="neu-input w-full text-sm"
+                >
+                  {ASSIGNABLE_ROLES.map((r) => (
+                    <option key={r} value={r}>{r.replace("_", " ")}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-muted-foreground mb-1.5 block">Branch (optional)</span>
+                <select
+                  value={form.branch_id}
+                  onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+                  className="neu-input w-full text-sm"
+                >
+                  <option value="">No branch</option>
+                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setShowAdd(false)} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
+              <button
+                disabled={submitting}
+                onClick={submitNewStaff}
+                className="neu-success px-4 py-2 text-sm font-semibold flex items-center gap-2 text-white disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Create account
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
 
       {loading ? (
         <div className="neu p-8 text-center text-muted-foreground">Loading staff…</div>
@@ -160,5 +265,29 @@ export default function Staff() {
         </div>
       )}
     </div>
+  );
+}
+
+function NewField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-muted-foreground mb-1.5 block">{label}</span>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="neu-inset-sm w-full px-3 py-2 bg-transparent outline-none text-sm"
+      />
+    </label>
   );
 }

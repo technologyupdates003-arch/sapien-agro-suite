@@ -24,12 +24,14 @@ interface Stats {
 }
 
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, hasAnyRole, hasRole } = useAuth();
+  const isCashierOnly = hasRole("cashier") && !hasAnyRole(["admin", "super_admin", "manager"]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [trend, setTrend] = useState<{ day: string; total: number }[]>([]);
   const [top, setTop] = useState<{ name: string; qty: number }[]>([]);
 
   useEffect(() => {
+    if (isCashierOnly) return;
     (async () => {
       const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
       const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6); weekAgo.setHours(0, 0, 0, 0);
@@ -103,6 +105,38 @@ export default function Dashboard() {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  if (isCashierOnly) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-6">
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <p className="text-sm text-muted-foreground">{greeting},</p>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {profile?.full_name ?? "Cashier"}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Head to the POS terminal to start a sale, or open a shift to begin.
+          </p>
+        </motion.div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <a href="/pos" className="neu p-6 hover:shadow-lg transition">
+            <div className="neu-primary w-12 h-12 rounded-xl flex items-center justify-center mb-3">
+              <ShoppingBag className="h-5 w-5" />
+            </div>
+            <div className="font-semibold">POS Terminal</div>
+            <div className="text-xs text-muted-foreground mt-1">Ring up a sale</div>
+          </a>
+          <a href="/shifts" className="neu p-6 hover:shadow-lg transition">
+            <div className="neu-inset-sm w-12 h-12 rounded-xl flex items-center justify-center mb-3 text-primary">
+              <Receipt className="h-5 w-5" />
+            </div>
+            <div className="font-semibold">My Shifts</div>
+            <div className="text-xs text-muted-foreground mt-1">Open, close and reconcile</div>
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
