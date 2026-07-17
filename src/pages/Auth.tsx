@@ -69,11 +69,11 @@ export default function AuthPage() {
         className="w-full max-w-md neu p-8"
       >
         <div className="flex flex-col items-center mb-8">
-          <div className="neu-primary w-16 h-16 flex items-center justify-center mb-4">
-            <Leaf className="h-8 w-8" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Sapien Farmcare</h1>
-          <p className="text-sm text-muted-foreground mt-1">Agrovet ERP &amp; POS</p>
+          <img
+            src={logoAsset.url}
+            alt="Sapien Farmcare — Agrovet Solutions"
+            className="w-40 h-40 object-contain mb-2"
+          />
         </div>
 
         <div className="neu-inset-sm p-1 grid grid-cols-2 mb-6 text-sm font-medium">
