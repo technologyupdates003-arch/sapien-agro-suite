@@ -503,11 +503,23 @@ export default function POS() {
             </div>
 
 
-            {saleType === "credit" && !customerId && (
-              <div className="neu-inset-sm p-3 mb-4 text-xs text-destructive flex items-center gap-2">
-                <User className="h-3 w-3" /> Choose a customer in the cart panel first.
+            {saleType === "credit" && (
+              <div className="neu-inset-sm p-3 mb-4">
+                <div className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1">
+                  <User className="h-3 w-3" /> Customer for credit sale
+                </div>
+                <CustomerPicker
+                  customers={customers as CustomerMin[]}
+                  value={customerId}
+                  onChange={setCustomerId}
+                  onAddNew={() => setShowNewCustomer(true)}
+                />
+                {!customerId && (
+                  <div className="text-[11px] text-destructive mt-2">Select or add a customer to continue.</div>
+                )}
               </div>
             )}
+
 
             <div className="space-y-2 mb-4">
               {payments.map((p, i) => (
