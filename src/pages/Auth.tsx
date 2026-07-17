@@ -42,7 +42,7 @@ export default function AuthPage() {
       >
         <div className="flex flex-col items-center mb-8">
           <img
-            src={logoAsset.url}
+            src={LOGO_URL}
             alt="Sapien Farmcare — Agrovet Solutions"
             className="w-40 h-40 object-contain mb-2"
           />
