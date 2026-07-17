@@ -122,10 +122,76 @@ export default function Staff() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      <PageHeader
-        title="Staff & Roles"
-        subtitle={canManage ? "Manage staff access, roles and branch assignments" : "View-only"}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader
+          title="Staff & Roles"
+          subtitle={canManage ? "Manage staff access, roles and branch assignments" : "View-only"}
+        />
+        {canManage && (
+          <button
+            onClick={() => setShowAdd(true)}
+            className="neu-success px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-white"
+          >
+            <UserPlus className="h-4 w-4" /> Add Staff
+          </button>
+        )}
+      </div>
+
+      {showAdd && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="neu bg-background w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold">Create staff account</h2>
+              <button onClick={() => setShowAdd(false)} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3">
+              <NewField label="Full name" value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} />
+              <NewField label="Email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+              <NewField label="Phone number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+              <NewField label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
+              <label className="block">
+                <span className="text-xs font-medium text-muted-foreground mb-1.5 block">Role</span>
+                <select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value as AppRole })}
+                  className="neu-input w-full text-sm"
+                >
+                  {ASSIGNABLE_ROLES.map((r) => (
+                    <option key={r} value={r}>{r.replace("_", " ")}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-muted-foreground mb-1.5 block">Branch (optional)</span>
+                <select
+                  value={form.branch_id}
+                  onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+                  className="neu-input w-full text-sm"
+                >
+                  <option value="">No branch</option>
+                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setShowAdd(false)} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
+              <button
+                disabled={submitting}
+                onClick={submitNewStaff}
+                className="neu-success px-4 py-2 text-sm font-semibold flex items-center gap-2 text-white disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Create account
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
 
       {loading ? (
         <div className="neu p-8 text-center text-muted-foreground">Loading staff…</div>
