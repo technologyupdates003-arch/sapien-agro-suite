@@ -65,7 +65,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { data: lowStock = 0 } = useLowStockCount();
+  
 
   const visibleSections = useMemo(
     () =>
