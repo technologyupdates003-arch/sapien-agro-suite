@@ -25,7 +25,7 @@ interface CreditItem {
 interface DeliveryItem {
   id: string;
   status: string;
-  address: string | null;
+  delivery_address: string | null;
   created_at: string;
 }
 
