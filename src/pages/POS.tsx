@@ -621,6 +621,183 @@ export default function POS() {
           <ReceiptPrint sale={receipt} />
         </>
       )}
+
+      {showNewCustomer && (
+        <NewCustomerModal
+          onClose={() => setShowNewCustomer(false)}
+          onCreated={(id) => {
+            setCustomerId(id);
+            setShowNewCustomer(false);
+            qc.invalidateQueries({ queryKey: ["customers_min"] });
+            qc.invalidateQueries({ queryKey: ["customers"] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type CustomerMin = { id: string; name: string; phone?: string | null; current_balance: number; credit_limit?: number };
+
+function CustomerPicker({
+  customers, value, onChange, onAddNew,
+}: {
+  customers: CustomerMin[];
+  value: string;
+  onChange: (id: string) => void;
+  onAddNew: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const selected = customers.find((c) => c.id === value);
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return customers.slice(0, 50);
+    return customers
+      .filter((c) => c.name.toLowerCase().includes(s) || (c.phone ?? "").toLowerCase().includes(s))
+      .slice(0, 50);
+  }, [customers, q]);
+
+  return (
+    <div className="relative">
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="neu-input text-sm flex-1 flex items-center justify-between text-left"
+        >
+          <span className={selected ? "" : "text-muted-foreground"}>
+            {selected
+              ? `${selected.name}${selected.current_balance > 0 ? ` — owes ${money(selected.current_balance)}` : ""}`
+              : "Walk-in customer"}
+          </span>
+          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+        </button>
+        <button
+          type="button"
+          onClick={onAddNew}
+          className="neu-pressable px-3 flex items-center gap-1 text-xs font-semibold"
+          title="Add new customer"
+        >
+          <UserPlus className="h-3.5 w-3.5" /> New
+        </button>
+      </div>
+      {open && (
+        <div className="absolute z-40 mt-1 left-0 right-0 neu bg-background p-2 max-h-72 overflow-y-auto shadow-xl">
+          <div className="neu-inset-sm flex items-center gap-2 px-2 py-1.5 mb-2">
+            <Search className="h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search name or phone…"
+              className="flex-1 bg-transparent outline-none text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => { onChange(""); setOpen(false); setQ(""); }}
+            className="w-full text-left px-2 py-1.5 text-sm neu-pressable mb-1"
+          >
+            Walk-in customer
+          </button>
+          {filtered.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => { onChange(c.id); setOpen(false); setQ(""); }}
+              className={`w-full text-left px-2 py-1.5 text-sm neu-pressable mb-1 ${c.id === value ? "text-primary font-semibold" : ""}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate">{c.name}</span>
+                {c.current_balance > 0 && (
+                  <span className="text-[10px] text-[color:var(--warning)]">owes {money(c.current_balance)}</span>
+                )}
+              </div>
+              {c.phone && <div className="text-[11px] text-muted-foreground">{c.phone}</div>}
+            </button>
+          ))}
+          {filtered.length === 0 && (
+            <div className="text-xs text-center text-muted-foreground py-3">
+              No matches.{" "}
+              <button type="button" onClick={() => { setOpen(false); onAddNew(); }} className="text-primary font-semibold underline">
+                Add new
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewCustomerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [creditLimit, setCreditLimit] = useState("0");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .insert({
+          name: name.trim(),
+          phone: phone.trim() || null,
+          credit_limit: Number(creditLimit) || 0,
+          is_active: true,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      toast.success("Customer added");
+      onCreated((data as { id: string }).id);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="neu bg-background w-full max-w-md p-6"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-primary" /> New customer
+          </h2>
+          <button onClick={onClose} className="neu-pressable p-2"><X className="h-4 w-4" /></button>
+        </div>
+        <form onSubmit={submit} className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Name *</label>
+            <input required autoFocus className="neu-input" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Phone</label>
+            <input className="neu-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07XX…" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Credit limit (KSh)</label>
+            <input type="number" step="0.01" className="neu-input" value={creditLimit}
+              onChange={(e) => setCreditLimit(e.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
+            <button type="submit" disabled={saving || !name.trim()}
+              className="neu-success px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {saving ? "Saving…" : "Add customer"}
+            </button>
+          </div>
+        </form>
+      </motion.div>
     </div>
   );
 }
@@ -642,3 +819,4 @@ function QuickPay({ label, icon: Icon, onClick }: { label: string; icon: React.C
     </button>
   );
 }
+
