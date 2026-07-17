@@ -241,7 +241,7 @@ export default function POS() {
       };
 
       const buildOfflineReceipt = (tempId: string): PrintableSale => {
-        const branchName = shift.data?.branches?.name ?? "";
+        const branchName = "";
         const cust = customers.find((c: { id: string; name: string }) => c.id === customerId) ?? null;
         return {
           receipt_no: tempId,
