@@ -193,6 +193,7 @@ export function AppShell() {
                 className="flex-1 bg-transparent outline-none text-sm"
               />
             </div>
+            <OnlineStatusPill />
             <DigitalClock />
             <NotificationBell />
           </div>
