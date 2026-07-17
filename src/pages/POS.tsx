@@ -56,7 +56,8 @@ export default function POS() {
   const [saleType, setSaleType] = useState<"cash" | "credit">("cash");
   const [payments, setPayments] = useState<PayLine[]>([{ method: "cash", amount: "", reference: "" }]);
   const [showCheckout, setShowCheckout] = useState(false);
-  const [receipt, setReceipt] = useState<{ receipt_no: string; total: number; balance_due: number } | null>(null);
+  const [receipt, setReceipt] = useState<PrintableSale | null>(null);
+  const stkPush = useServerFn(initiateMpesaStk);
 
   const branchId = shift.data?.branch_id ?? null;
 
