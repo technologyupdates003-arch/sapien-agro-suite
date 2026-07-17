@@ -225,7 +225,7 @@ export default function Customers() {
               <div className="md:col-span-2 flex justify-end gap-2">
                 <button type="button" onClick={() => setOpenForm(false)} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
                 <button type="submit" disabled={save.isPending}
-                  className="neu-pressable neu-primary px-4 py-2 text-sm font-medium">
+                  className="neu-success px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
                   {save.isPending ? "Saving…" : "Save"}
                 </button>
               </div>
