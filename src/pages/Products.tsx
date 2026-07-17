@@ -156,10 +156,10 @@ export default function Products() {
         actions={
           canManage && (
             <button
-              className="neu-pressable neu-primary px-4 py-2 flex items-center gap-2 text-sm font-medium"
+              className="neu-success px-5 py-2.5 flex items-center gap-2 text-sm font-semibold text-white"
               onClick={() => { setForm(empty); setOpenForm(true); }}
             >
-              <Plus className="h-4 w-4" /> New product
+              <Plus className="h-4 w-4" /> Add Product
             </button>
           )
         }
