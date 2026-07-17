@@ -14,7 +14,7 @@ import { useOpenShift } from "@/hooks/useOpenShift";
 import { Link } from "react-router-dom";
 import { ReceiptPrint, type PrintableSale } from "@/components/ReceiptPrint";
 import { initiateMpesaStk } from "@/lib/mpesa.functions";
-import { cacheGet, cacheSet } from "@/lib/offline-db";
+import { cacheGet, cacheSet, enqueuePendingSale } from "@/lib/offline-db";
 
 interface ProductLite {
   id: string;
@@ -239,19 +239,65 @@ export default function POS() {
             };
           }),
       };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await supabase.rpc("process_sale", payload as any);
-      if (error) throw error;
-      const info = data as { sale_id: string; receipt_no: string; total: number; balance_due: number };
 
-      // Fetch the full sale for printing
-      const { data: full, error: fe } = await supabase
-        .from("sales")
-        .select("receipt_no,created_at,total,amount_paid,balance_due,sale_type,payment_status,customers(name,phone),branches(name,phone,address),sale_items(product_name,quantity,unit_price,subtotal),payments(method,amount,reference)")
-        .eq("id", info.sale_id)
-        .single();
-      if (fe) throw fe;
-      return { ...(full as unknown as PrintableSale), cashier_name: profile?.full_name ?? user?.email ?? null };
+      const buildOfflineReceipt = (tempId: string): PrintableSale => {
+        const branchName = shift.data?.branches?.name ?? "";
+        const cust = customers.find((c: { id: string; name: string }) => c.id === customerId) ?? null;
+        return {
+          receipt_no: tempId,
+          created_at: new Date().toISOString(),
+          total,
+          amount_paid: saleType === "credit" ? paid : total,
+          balance_due: saleType === "credit" ? Math.max(0, total - paid) : 0,
+          sale_type: saleType,
+          payment_status: saleType === "credit" ? (paid <= 0 ? "credit" : paid < total ? "partial" : "paid") : "paid",
+          customers: cust ? { name: cust.name, phone: null } : null,
+          branches: { name: branchName, phone: null, address: null },
+          cashier_name: profile?.full_name ?? user?.email ?? null,
+          sale_items: cart.map((l) => ({
+            product_name: l.name, quantity: l.quantity, unit_price: l.unit_price,
+            subtotal: l.quantity * l.unit_price,
+          })),
+          payments: payload._payments.map((p) => ({
+            method: p.method, amount: p.amount, reference: p.reference,
+          })),
+        };
+      };
+
+      const isNetworkError = (err: unknown) => {
+        const msg = (err as { message?: string })?.message ?? "";
+        return /fetch|network|failed to fetch|load failed|timeout|networkerror/i.test(msg);
+      };
+
+      // Offline path — queue and return a local receipt
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const tempId = await enqueuePendingSale(payload);
+        toast.success("Offline — sale queued & will sync when online");
+        return buildOfflineReceipt(tempId);
+      }
+
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await supabase.rpc("process_sale", payload as any);
+        if (error) throw error;
+        const info = data as { sale_id: string; receipt_no: string; total: number; balance_due: number };
+
+        // Fetch the full sale for printing
+        const { data: full, error: fe } = await supabase
+          .from("sales")
+          .select("receipt_no,created_at,total,amount_paid,balance_due,sale_type,payment_status,customers(name,phone),branches(name,phone,address),sale_items(product_name,quantity,unit_price,subtotal),payments(method,amount,reference)")
+          .eq("id", info.sale_id)
+          .single();
+        if (fe) throw fe;
+        return { ...(full as unknown as PrintableSale), cashier_name: profile?.full_name ?? user?.email ?? null };
+      } catch (e) {
+        if (isNetworkError(e)) {
+          const tempId = await enqueuePendingSale(payload);
+          toast.success("Network error — sale queued & will sync when online");
+          return buildOfflineReceipt(tempId);
+        }
+        throw e;
+      }
     },
     onSuccess: (full) => {
       toast.success(`Sale ${full.receipt_no} recorded`);
