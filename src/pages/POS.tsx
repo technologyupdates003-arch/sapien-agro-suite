@@ -44,7 +44,7 @@ interface PayLine {
 }
 
 export default function POS() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const shift = useOpenShift();
   const qc = useQueryClient();
 
@@ -226,7 +226,7 @@ export default function POS() {
         .eq("id", info.sale_id)
         .single();
       if (fe) throw fe;
-      return { ...(full as unknown as PrintableSale), cashier_name: user?.email ?? null };
+      return { ...(full as unknown as PrintableSale), cashier_name: profile?.full_name ?? user?.email ?? null };
     },
     onSuccess: (full) => {
       toast.success(`Sale ${full.receipt_no} recorded`);
