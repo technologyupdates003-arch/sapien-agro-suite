@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart, Search, Plus, Minus, Trash2, Package, User, X,
@@ -11,6 +12,8 @@ import { money, qty } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useOpenShift } from "@/hooks/useOpenShift";
 import { Link } from "react-router-dom";
+import { ReceiptPrint, type PrintableSale } from "@/components/ReceiptPrint";
+import { initiateMpesaStk } from "@/lib/mpesa.functions";
 
 interface ProductLite {
   id: string;
