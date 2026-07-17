@@ -169,13 +169,27 @@ export default function Shifts() {
         </motion.div>
       )}
 
-      <h3 className="font-semibold mb-3 mt-6">Recent shifts</h3>
+      <div className="flex items-center justify-between mt-6 mb-3 gap-3 flex-wrap">
+        <h3 className="font-semibold">
+          {isAdminView ? "All shifts (admin view)" : "My recent shifts"}
+        </h3>
+        {isAdminView && (
+          <input
+            type="search"
+            placeholder="Filter by cashier name…"
+            value={cashierFilter}
+            onChange={(e) => setCashierFilter(e.target.value)}
+            className="neu-input max-w-[240px] text-sm"
+          />
+        )}
+      </div>
       <div className="neu p-2 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
               <th className="p-3">Opened</th>
               <th className="p-3">Closed</th>
+              <th className="p-3">Cashier</th>
               <th className="p-3">Branch</th>
               <th className="p-3">Status</th>
               <th className="p-3 text-right">Cash</th>
@@ -185,28 +199,36 @@ export default function Shifts() {
             </tr>
           </thead>
           <tbody>
-            {shifts.map((s) => (
-              <tr key={s.id} className="border-t border-border/50">
-                <td className="p-3 text-xs">{dateTime(s.opened_at)}</td>
-                <td className="p-3 text-xs">{dateTime(s.closed_at)}</td>
-                <td className="p-3">{s.branches?.name ?? "—"}</td>
-                <td className="p-3">
-                  <span className={`text-xs font-semibold uppercase ${s.status === "open" ? "text-[color:var(--success)]" : "text-muted-foreground"}`}>
-                    {s.status}
-                  </span>
-                </td>
-                <td className="p-3 text-right">{money(s.total_cash)}</td>
-                <td className="p-3 text-right">{money(s.total_mpesa)}</td>
-                <td className="p-3 text-right">{money(s.total_credit)}</td>
-                <td className="p-3 text-right font-semibold">{money(s.total_sales)}</td>
-              </tr>
-            ))}
-            {shifts.length === 0 && (
-              <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No shifts recorded.</td></tr>
+            {filteredShifts.map((s) => {
+              const cashier =
+                s.profiles?.full_name ||
+                s.profiles?.email ||
+                (s.cashier_id === user?.id ? "You" : "—");
+              return (
+                <tr key={s.id} className="border-t border-border/50">
+                  <td className="p-3 text-xs">{dateTime(s.opened_at)}</td>
+                  <td className="p-3 text-xs">{dateTime(s.closed_at)}</td>
+                  <td className="p-3 font-medium">{cashier}</td>
+                  <td className="p-3">{s.branches?.name ?? "—"}</td>
+                  <td className="p-3">
+                    <span className={`text-xs font-semibold uppercase ${s.status === "open" ? "text-[color:var(--success)]" : "text-muted-foreground"}`}>
+                      {s.status}
+                    </span>
+                  </td>
+                  <td className="p-3 text-right">{money(s.total_cash)}</td>
+                  <td className="p-3 text-right">{money(s.total_mpesa)}</td>
+                  <td className="p-3 text-right">{money(s.total_credit)}</td>
+                  <td className="p-3 text-right font-semibold">{money(s.total_sales)}</td>
+                </tr>
+              );
+            })}
+            {filteredShifts.length === 0 && (
+              <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">No shifts recorded.</td></tr>
             )}
           </tbody>
         </table>
       </div>
+
 
       {openStart && (
         <Modal title="Open shift" onClose={() => setOpenStart(false)}>
