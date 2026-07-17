@@ -11,10 +11,12 @@ export default defineConfig({
   base: "/",
   publicDir: path.resolve(__dirname, "public"),
   resolve: {
-    alias: {
-      "@tanstack/react-start": path.resolve(__dirname, "spa/tanstack-start-stub.ts"),
-      "@": path.resolve(__dirname, "src"),
-    },
+    alias: [
+      { find: /^@tanstack\/react-start(\/.*)?$/, replacement: path.resolve(__dirname, "spa/tanstack-start-stub.ts") },
+      { find: "@/integrations/supabase/auth-middleware", replacement: path.resolve(__dirname, "spa/auth-middleware-stub.ts") },
+      { find: "@/integrations/supabase/auth-attacher", replacement: path.resolve(__dirname, "spa/auth-middleware-stub.ts") },
+      { find: "@", replacement: path.resolve(__dirname, "src") },
+    ],
   },
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
