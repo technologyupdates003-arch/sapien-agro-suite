@@ -509,30 +509,33 @@ export default function POS() {
 
       {/* Receipt */}
       {receipt && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
-            className="neu bg-background w-full max-w-sm p-6 text-center">
-            <div className="w-14 h-14 rounded-full bg-[color-mix(in_oklab,var(--success)_20%,transparent)] text-[color:var(--success)] flex items-center justify-center mx-auto mb-3">
-              <Check className="h-7 w-7" />
-            </div>
-            <h2 className="text-xl font-bold">Sale complete</h2>
-            <p className="text-sm text-muted-foreground mb-3">Receipt {receipt.receipt_no}</p>
-            <div className="text-3xl font-extrabold text-primary mb-1">{money(receipt.total)}</div>
-            {receipt.balance_due > 0 && (
-              <p className="text-xs text-[color:var(--warning)] mb-3">On credit: {money(receipt.balance_due)}</p>
-            )}
-            <div className="flex gap-2 mt-4">
-              <button className="neu-pressable flex-1 py-2 text-sm flex items-center justify-center gap-1"
-                onClick={() => window.print()}>
-                <Printer className="h-3 w-3" /> Print
-              </button>
-              <button className="neu-success flex-1 py-2 text-sm font-semibold text-white"
-                onClick={() => setReceipt(null)}>
-                New sale
-              </button>
-            </div>
-          </motion.div>
-        </div>
+        <>
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
+              className="neu bg-background w-full max-w-sm p-6 text-center">
+              <div className="w-14 h-14 rounded-full bg-[color-mix(in_oklab,var(--success)_20%,transparent)] text-[color:var(--success)] flex items-center justify-center mx-auto mb-3">
+                <Check className="h-7 w-7" />
+              </div>
+              <h2 className="text-xl font-bold">Sale complete</h2>
+              <p className="text-sm text-muted-foreground mb-3">Receipt {receipt.receipt_no}</p>
+              <div className="text-3xl font-extrabold text-primary mb-1">{money(receipt.total)}</div>
+              {receipt.balance_due > 0 && (
+                <p className="text-xs text-[color:var(--warning)] mb-3">On credit: {money(receipt.balance_due)}</p>
+              )}
+              <div className="flex gap-2 mt-4">
+                <button className="neu-success flex-1 py-2 text-sm font-semibold text-white flex items-center justify-center gap-1"
+                  onClick={() => window.print()}>
+                  <Printer className="h-3 w-3" /> Reprint
+                </button>
+                <button className="neu-pressable flex-1 py-2 text-sm font-semibold"
+                  onClick={() => setReceipt(null)}>
+                  New sale
+                </button>
+              </div>
+            </motion.div>
+          </div>
+          <ReceiptPrint sale={receipt} />
+        </>
       )}
     </div>
   );
