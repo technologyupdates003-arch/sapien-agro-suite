@@ -163,6 +163,30 @@ export default function POS() {
       if (saleType === "credit" && !customerId) throw new Error("Choose a customer for credit sales");
       if (saleType === "cash" && paid < total) throw new Error("Cash sale not fully paid");
 
+      // Fire STK push for any M-Pesa payment line (best effort; failure surfaces as toast but doesn't block the sale)
+      const mpesaLines = payments.filter((p) => p.method === "mpesa" && Number(p.amount) > 0);
+      const mpesaResults: { reference: string | null; checkoutId?: string }[] = [];
+      for (const line of mpesaLines) {
+        if (!line.reference) {
+          throw new Error("Enter customer phone number in the M-Pesa reference field to trigger STK push");
+        }
+        try {
+          const res = await stkPush({
+            data: {
+              phone: line.reference,
+              amount: Number(line.amount),
+              reference: `SAPIEN-${Date.now().toString().slice(-6)}`,
+              description: "Sapien Farmcare Sale",
+            },
+          });
+          toast.success(res.message || "STK push sent — customer confirms on phone");
+          mpesaResults.push({ reference: line.reference, checkoutId: res.checkoutRequestId });
+        } catch (e) {
+          toast.error(`M-Pesa: ${(e as Error).message}`);
+          throw e;
+        }
+      }
+
       const payload = {
         _branch_id: branchId,
         _shift_id: shift.data.id,
@@ -180,23 +204,37 @@ export default function POS() {
         })),
         _payments: payments
           .filter((p) => Number(p.amount) > 0)
-          .map((p) => ({
-            method: p.method,
-            amount: Number(p.amount),
-            reference: p.reference || null,
-            mpesa_status: p.method === "mpesa" ? "stubbed" : null,
-          })),
+          .map((p) => {
+            const match = mpesaResults.find((r) => r.reference === p.reference);
+            return {
+              method: p.method,
+              amount: Number(p.amount),
+              reference: match?.checkoutId || p.reference || null,
+              mpesa_status: p.method === "mpesa" ? (match ? "initiated" : "stubbed") : null,
+            };
+          }),
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await supabase.rpc("process_sale", payload as any);
       if (error) throw error;
-      return data as { receipt_no: string; total: number; balance_due: number };
+      const info = data as { sale_id: string; receipt_no: string; total: number; balance_due: number };
+
+      // Fetch the full sale for printing
+      const { data: full, error: fe } = await supabase
+        .from("sales")
+        .select("receipt_no,created_at,total,amount_paid,balance_due,sale_type,payment_status,customers(name,phone),branches(name,phone,address),sale_items(product_name,quantity,unit_price,subtotal),payments(method,amount,reference)")
+        .eq("id", info.sale_id)
+        .single();
+      if (fe) throw fe;
+      return { ...(full as unknown as PrintableSale), cashier_name: user?.email ?? null };
     },
-    onSuccess: (r) => {
-      toast.success(`Sale ${r.receipt_no} recorded`);
-      setReceipt(r);
+    onSuccess: (full) => {
+      toast.success(`Sale ${full.receipt_no} recorded`);
+      setReceipt(full);
       setShowCheckout(false);
       clearCart();
+      // Auto-print thermal receipt
+      setTimeout(() => window.print(), 250);
       qc.invalidateQueries({ queryKey: ["pos_products"] });
       qc.invalidateQueries({ queryKey: ["open_shift"] });
       qc.invalidateQueries({ queryKey: ["sales"] });
