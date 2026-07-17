@@ -12,7 +12,8 @@ export default defineConfig({
   publicDir: path.resolve(__dirname, "public"),
   resolve: {
     alias: [
-      { find: /^@tanstack\/react-start(\/.*)?$/, replacement: path.resolve(__dirname, "spa/tanstack-start-stub.ts") },
+      { find: "@tanstack/react-start/server", replacement: path.resolve(__dirname, "spa/tanstack-start-stub.ts") },
+      { find: "@tanstack/react-start", replacement: path.resolve(__dirname, "spa/tanstack-start-stub.ts") },
       { find: "@/integrations/supabase/auth-middleware", replacement: path.resolve(__dirname, "spa/auth-middleware-stub.ts") },
       { find: "@/integrations/supabase/auth-attacher", replacement: path.resolve(__dirname, "spa/auth-middleware-stub.ts") },
       { find: "@", replacement: path.resolve(__dirname, "src") },

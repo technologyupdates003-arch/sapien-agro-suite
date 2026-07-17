@@ -1,0 +1,15 @@
+{
+  "name": "Sapien Farmcare",
+  "short_name": "Sapien",
+  "description": "Sapien Farmcare Agrovet ERP & POS",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e6ecf2",
+  "theme_color": "#2f7d32",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "256x256", "type": "image/png", "purpose": "maskable" }
+  ]
+}
