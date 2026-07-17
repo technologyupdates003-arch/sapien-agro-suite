@@ -77,7 +77,7 @@ function useNotifications() {
         id: r.id,
         receipt_no: r.receipt_no,
         balance_due: Number(r.balance_due),
-        customer_name: r.customers?.full_name ?? null,
+        customer_name: r.customers?.name ?? null,
         created_at: r.created_at,
       }));
     },
