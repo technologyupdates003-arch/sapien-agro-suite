@@ -8,7 +8,7 @@ import {
 import { useState, useMemo } from "react";
 import { useAuth, AppRole } from "@/lib/auth";
 import { toast } from "sonner";
-import { useLowStockCount } from "@/hooks/useLowStockCount";
+import { NotificationBell } from "@/components/NotificationBell";
 
 interface NavItem {
   to: string;
