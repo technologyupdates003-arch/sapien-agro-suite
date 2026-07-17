@@ -10,6 +10,7 @@ import { useAuth, AppRole } from "@/lib/auth";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/NotificationBell";
 import { DigitalClock } from "@/components/DigitalClock";
+import { OnlineStatusPill } from "@/components/OnlineStatusPill";
 
 interface NavItem {
   to: string;
@@ -192,6 +193,7 @@ export function AppShell() {
                 className="flex-1 bg-transparent outline-none text-sm"
               />
             </div>
+            <OnlineStatusPill />
             <DigitalClock />
             <NotificationBell />
           </div>
