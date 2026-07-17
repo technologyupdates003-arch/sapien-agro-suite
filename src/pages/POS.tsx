@@ -14,6 +14,7 @@ import { useOpenShift } from "@/hooks/useOpenShift";
 import { Link } from "react-router-dom";
 import { ReceiptPrint, type PrintableSale } from "@/components/ReceiptPrint";
 import { initiateMpesaStk } from "@/lib/mpesa.functions";
+import { cacheGet, cacheSet } from "@/lib/offline-db";
 
 interface ProductLite {
   id: string;
@@ -65,31 +66,55 @@ export default function POS() {
     queryKey: ["pos_products", branchId],
     enabled: !!branchId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,sku,unit,selling_price,cost_price,product_categories(name),product_stock(quantity,branch_id)")
-        .eq("is_active", true)
-        .order("name");
-      if (error) throw error;
-      return (data as unknown as ProductLite[]) ?? [];
+      try {
+        const { data, error } = await supabase
+          .from("products")
+          .select("id,name,sku,unit,selling_price,cost_price,product_categories(name),product_stock(quantity,branch_id)")
+          .eq("is_active", true)
+          .order("name");
+        if (error) throw error;
+        const rows = (data as unknown as ProductLite[]) ?? [];
+        void cacheSet(`pos_products:${branchId}`, rows);
+        return rows;
+      } catch (e) {
+        const cached = await cacheGet<ProductLite[]>(`pos_products:${branchId}`);
+        if (cached) return cached;
+        throw e;
+      }
     },
   });
 
   const { data: cats = [] } = useQuery({
     queryKey: ["categories_min"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("product_categories").select("id,name").order("name");
-      if (error) throw error;
-      return data ?? [];
+      try {
+        const { data, error } = await supabase.from("product_categories").select("id,name").order("name");
+        if (error) throw error;
+        const rows = data ?? [];
+        void cacheSet("categories_min", rows);
+        return rows;
+      } catch (e) {
+        const cached = await cacheGet<{ id: string; name: string }[]>("categories_min");
+        if (cached) return cached;
+        throw e;
+      }
     },
   });
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers_min"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("customers").select("id,name,current_balance,credit_limit").order("name");
-      if (error) throw error;
-      return data ?? [];
+      try {
+        const { data, error } = await supabase.from("customers").select("id,name,current_balance,credit_limit").order("name");
+        if (error) throw error;
+        const rows = data ?? [];
+        void cacheSet("customers_min", rows);
+        return rows;
+      } catch (e) {
+        const cached = await cacheGet<{ id: string; name: string; current_balance: number; credit_limit: number }[]>("customers_min");
+        if (cached) return cached;
+        throw e;
+      }
     },
   });
 
