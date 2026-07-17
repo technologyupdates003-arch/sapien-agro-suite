@@ -205,7 +205,7 @@ export function NotificationBell() {
                     className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:neu-inset-sm text-left"
                   >
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{d.address ?? "Delivery"}</div>
+                      <div className="text-sm font-medium truncate">{d.delivery_address ?? "Delivery"}</div>
                       <div className="text-[11px] text-muted-foreground capitalize">{d.status.replace("_", " ")}</div>
                     </div>
                   </button>
