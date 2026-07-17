@@ -25,7 +25,7 @@ interface CreditItem {
 interface DeliveryItem {
   id: string;
   status: string;
-  address: string | null;
+  delivery_address: string | null;
   created_at: string;
 }
 
@@ -68,7 +68,7 @@ function useNotifications() {
     queryFn: async (): Promise<CreditItem[]> => {
       const { data, error } = await supabase
         .from("sales")
-        .select("id, receipt_no, balance_due, created_at, customers(full_name)")
+        .select("id, receipt_no, balance_due, created_at, customers(name)")
         .gt("balance_due", 0)
         .order("created_at", { ascending: false })
         .limit(6);
@@ -77,7 +77,7 @@ function useNotifications() {
         id: r.id,
         receipt_no: r.receipt_no,
         balance_due: Number(r.balance_due),
-        customer_name: r.customers?.full_name ?? null,
+        customer_name: r.customers?.name ?? null,
         created_at: r.created_at,
       }));
     },
@@ -89,7 +89,7 @@ function useNotifications() {
     queryFn: async (): Promise<DeliveryItem[]> => {
       const { data, error } = await supabase
         .from("deliveries")
-        .select("id, status, address, created_at")
+        .select("id, status, delivery_address, created_at")
         .in("status", ["pending", "assigned", "in_transit"])
         .order("created_at", { ascending: false })
         .limit(6);
@@ -205,7 +205,7 @@ export function NotificationBell() {
                     className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:neu-inset-sm text-left"
                   >
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{d.address ?? "Delivery"}</div>
+                      <div className="text-sm font-medium truncate">{d.delivery_address ?? "Delivery"}</div>
                       <div className="text-[11px] text-muted-foreground capitalize">{d.status.replace("_", " ")}</div>
                     </div>
                   </button>
