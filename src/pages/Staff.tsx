@@ -30,6 +30,42 @@ export default function Staff() {
   const [rows, setRows] = useState<Row[]>([]);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    phone: "",
+    password: "",
+    role: "cashier" as AppRole,
+    branch_id: "",
+  });
+  const createStaffFn = useServerFn(createStaff);
+
+  const submitNewStaff = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await createStaffFn({
+        data: {
+          full_name: form.full_name,
+          email: form.email,
+          phone: form.phone,
+          password: form.password,
+          role: form.role,
+          branch_id: form.branch_id || null,
+        },
+      });
+      toast.success("Staff account created");
+      setShowAdd(false);
+      setForm({ full_name: "", email: "", phone: "", password: "", role: "cashier", branch_id: "" });
+      load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
