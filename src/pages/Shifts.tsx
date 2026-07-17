@@ -30,7 +30,8 @@ interface ShiftRow {
 }
 
 export default function Shifts() {
-  const { user } = useAuth();
+  const { user, hasAnyRole } = useAuth();
+  const isAdminView = hasAnyRole(["admin", "super_admin", "manager"]);
   const qc = useQueryClient();
   const openShift = useOpenShift();
   const [openStart, setOpenStart] = useState(false);
@@ -39,6 +40,7 @@ export default function Shifts() {
   const [closingCash, setClosingCash] = useState("0");
   const [notes, setNotes] = useState("");
   const [branchId, setBranchId] = useState("");
+  const [cashierFilter, setCashierFilter] = useState("");
 
   const { data: branches = [] } = useQuery({
     queryKey: ["branches_min"],
@@ -50,23 +52,37 @@ export default function Shifts() {
   });
 
   const { data: shifts = [] } = useQuery<ShiftRow[]>({
-    queryKey: ["shifts_recent"],
+    queryKey: ["shifts_recent", isAdminView, user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("shifts")
-        .select("*, branches(name), profiles!shifts_cashier_id_fkey(full_name,email)")
-        .order("opened_at", { ascending: false })
-        .limit(20);
+      const runQuery = async (withProfile: boolean) => {
+        let q = supabase
+          .from("shifts")
+          .select(
+            withProfile
+              ? "*, branches(name), profiles!shifts_cashier_id_fkey(full_name,email)"
+              : "*, branches(name)",
+          )
+          .order("opened_at", { ascending: false })
+          .limit(isAdminView ? 200 : 30);
+        if (!isAdminView && user?.id) q = q.eq("cashier_id", user.id);
+        return q;
+      };
+      const { data, error } = await runQuery(true);
       if (error) {
-        // fallback without profile join if constraint name differs
-        const { data: d2, error: e2 } = await supabase.from("shifts").select("*, branches(name)")
-          .order("opened_at", { ascending: false }).limit(20);
+        const { data: d2, error: e2 } = await runQuery(false);
         if (e2) throw e2;
         return (d2 as unknown as ShiftRow[]) ?? [];
       }
       return (data as unknown as ShiftRow[]) ?? [];
     },
   });
+
+  const filteredShifts = cashierFilter
+    ? shifts.filter((s) => {
+        const name = (s.profiles?.full_name || s.profiles?.email || "").toLowerCase();
+        return name.includes(cashierFilter.toLowerCase());
+      })
+    : shifts;
 
   const start = useMutation({
     mutationFn: async () => {
