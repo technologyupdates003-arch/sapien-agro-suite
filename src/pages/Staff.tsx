@@ -267,3 +267,27 @@ export default function Staff() {
     </div>
   );
 }
+
+function NewField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-muted-foreground mb-1.5 block">{label}</span>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="neu-inset-sm w-full px-3 py-2 bg-transparent outline-none text-sm"
+      />
+    </label>
+  );
+}
