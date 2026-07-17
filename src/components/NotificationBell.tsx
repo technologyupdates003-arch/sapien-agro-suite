@@ -68,7 +68,7 @@ function useNotifications() {
     queryFn: async (): Promise<CreditItem[]> => {
       const { data, error } = await supabase
         .from("sales")
-        .select("id, receipt_no, balance_due, created_at, customers(full_name)")
+        .select("id, receipt_no, balance_due, created_at, customers(name)")
         .gt("balance_due", 0)
         .order("created_at", { ascending: false })
         .limit(6);
