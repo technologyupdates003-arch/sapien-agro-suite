@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import logoAsset from "@/assets/sapien-logo.png.asset.json";
+const LOGO_URL = "/sapien-logo.png";
 
 export default function AuthPage() {
   const [email, setEmail] = useState("");
