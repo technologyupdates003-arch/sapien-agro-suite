@@ -108,7 +108,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neu-primary w-full py-3 font-semibold flex items-center justify-center gap-2"
+            className="neu-success w-full py-3 font-semibold flex items-center justify-center gap-2 text-white"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "signin" ? "Sign In" : "Create Account"}
