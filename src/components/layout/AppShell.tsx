@@ -9,6 +9,7 @@ import { useState, useMemo } from "react";
 import { useAuth, AppRole } from "@/lib/auth";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/NotificationBell";
+import { DigitalClock } from "@/components/DigitalClock";
 
 interface NavItem {
   to: string;
@@ -191,6 +192,7 @@ export function AppShell() {
                 className="flex-1 bg-transparent outline-none text-sm"
               />
             </div>
+            <DigitalClock />
             <NotificationBell />
           </div>
         </header>

@@ -11,6 +11,33 @@ import { useAuth } from "@/lib/auth";
 type Unit = "gram" | "kg" | "ml" | "litre" | "piece" | "packet" | "bottle" | "sachet";
 const UNITS: Unit[] = ["gram", "kg", "ml", "litre", "piece", "packet", "bottle", "sachet"];
 
+const PACK_PRESETS: Record<Unit, { label: string; value: number }[]> = {
+  gram: [
+    { label: "10 g", value: 10 }, { label: "40 g", value: 40 }, { label: "50 g", value: 50 },
+    { label: "100 g", value: 100 }, { label: "250 g", value: 250 }, { label: "500 g", value: 500 },
+  ],
+  kg: [
+    { label: "Quarter kg (0.25)", value: 0.25 },
+    { label: "Half kg (0.5)", value: 0.5 },
+    { label: "Three-quarter kg (0.75)", value: 0.75 },
+    { label: "1 kg", value: 1 }, { label: "2 kg", value: 2 }, { label: "5 kg", value: 5 },
+    { label: "10 kg", value: 10 }, { label: "25 kg", value: 25 }, { label: "50 kg", value: 50 },
+  ],
+  ml: [
+    { label: "50 ml", value: 50 }, { label: "100 ml", value: 100 }, { label: "250 ml", value: 250 },
+    { label: "500 ml", value: 500 }, { label: "750 ml", value: 750 },
+  ],
+  litre: [
+    { label: "Quarter L (0.25)", value: 0.25 }, { label: "Half L (0.5)", value: 0.5 },
+    { label: "1 L", value: 1 }, { label: "2 L", value: 2 }, { label: "5 L", value: 5 },
+    { label: "10 L", value: 10 }, { label: "20 L", value: 20 },
+  ],
+  piece: [{ label: "1", value: 1 }, { label: "6", value: 6 }, { label: "12", value: 12 }, { label: "24", value: 24 }],
+  packet: [{ label: "1", value: 1 }, { label: "10", value: 10 }, { label: "20", value: 20 }, { label: "50", value: 50 }],
+  bottle: [{ label: "1", value: 1 }, { label: "6", value: 6 }, { label: "12", value: 12 }, { label: "24", value: 24 }],
+  sachet: [{ label: "1", value: 1 }, { label: "10", value: 10 }, { label: "20", value: 20 }, { label: "50", value: 50 }],
+};
+
 interface ProductRow {
   id: string;
   name: string;
@@ -313,9 +340,33 @@ export default function Products() {
                   {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </Field>
-              <Field label="Pack size">
-                <input type="number" step="0.001" className="neu-input" value={form.pack_size}
-                  onChange={(e) => setForm({ ...form, pack_size: e.target.value })} />
+              <Field label={`Pack size (${form.unit})`}>
+                <div className="flex gap-2">
+                  <select
+                    className="neu-input flex-1"
+                    value={
+                      PACK_PRESETS[form.unit].some((p) => String(p.value) === form.pack_size)
+                        ? form.pack_size
+                        : "__custom"
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== "__custom") setForm({ ...form, pack_size: e.target.value });
+                    }}
+                  >
+                    {PACK_PRESETS[form.unit].map((p) => (
+                      <option key={p.value} value={String(p.value)}>{p.label}</option>
+                    ))}
+                    <option value="__custom">Custom…</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.001"
+                    className="neu-input w-28"
+                    value={form.pack_size}
+                    onChange={(e) => setForm({ ...form, pack_size: e.target.value })}
+                    placeholder="Custom"
+                  />
+                </div>
               </Field>
               <Field label="Reorder level">
                 <input type="number" step="0.001" className="neu-input" value={form.reorder_level}

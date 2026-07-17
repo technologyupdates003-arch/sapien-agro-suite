@@ -212,7 +212,7 @@ export default function POS() {
         </div>
         <h2 className="text-xl font-bold mb-2">No open shift</h2>
         <p className="text-sm text-muted-foreground mb-5">You must open a shift before you can ring up sales.</p>
-        <Link to="/shifts" className="neu-pressable neu-primary px-4 py-2 text-sm font-medium inline-block">
+        <Link to="/shifts" className="neu-success px-5 py-2.5 text-sm font-semibold text-white inline-block">
           Go to shifts
         </Link>
       </div>
