@@ -1,11 +1,12 @@
 import { useEffect, useState, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Leaf, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/lib/auth";
+import logoAsset from "@/assets/sapien-logo.png.asset.json";
 
 type Mode = "signin" | "signup";
 
@@ -68,11 +69,11 @@ export default function AuthPage() {
         className="w-full max-w-md neu p-8"
       >
         <div className="flex flex-col items-center mb-8">
-          <div className="neu-primary w-16 h-16 flex items-center justify-center mb-4">
-            <Leaf className="h-8 w-8" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Sapien Farmcare</h1>
-          <p className="text-sm text-muted-foreground mt-1">Agrovet ERP &amp; POS</p>
+          <img
+            src={logoAsset.url}
+            alt="Sapien Farmcare — Agrovet Solutions"
+            className="w-40 h-40 object-contain mb-2"
+          />
         </div>
 
         <div className="neu-inset-sm p-1 grid grid-cols-2 mb-6 text-sm font-medium">
@@ -107,7 +108,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neu-primary w-full py-3 font-semibold flex items-center justify-center gap-2"
+            className="neu-success w-full py-3 font-semibold flex items-center justify-center gap-2 text-white"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "signin" ? "Sign In" : "Create Account"}

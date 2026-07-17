@@ -8,7 +8,7 @@ import {
 import { useState, useMemo } from "react";
 import { useAuth, AppRole } from "@/lib/auth";
 import { toast } from "sonner";
-import { useLowStockCount } from "@/hooks/useLowStockCount";
+import { NotificationBell } from "@/components/NotificationBell";
 
 interface NavItem {
   to: string;
@@ -65,7 +65,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { data: lowStock = 0 } = useLowStockCount();
+  
 
   const visibleSections = useMemo(
     () =>
@@ -191,19 +191,7 @@ export function AppShell() {
                 className="flex-1 bg-transparent outline-none text-sm"
               />
             </div>
-            <button
-              className="neu-pressable p-2 relative"
-              aria-label="Low stock notifications"
-              onClick={() => navigate("/inventory")}
-              title={lowStock > 0 ? `${lowStock} product(s) at or below reorder level` : "No low-stock alerts"}
-            >
-              <Bell className="h-4 w-4" />
-              {lowStock > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-                  {lowStock > 9 ? "9+" : lowStock}
-                </span>
-              )}
-            </button>
+            <NotificationBell />
           </div>
         </header>
 

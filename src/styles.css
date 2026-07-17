@@ -198,6 +198,15 @@
   &:hover { filter: brightness(1.05); transform: translateY(-1px); }
   &:active { transform: translateY(0); box-shadow: var(--shadow-neu-inset-sm); }
 }
+@utility neu-success {
+  background: linear-gradient(135deg, var(--success), color-mix(in oklab, var(--success) 70%, white));
+  color: #ffffff;
+  box-shadow: var(--shadow-neu-sm), 0 8px 20px -8px color-mix(in oklab, var(--success) 60%, transparent);
+  border-radius: var(--radius-xl);
+  transition: all 200ms ease;
+  &:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  &:active { transform: translateY(0); box-shadow: var(--shadow-neu-inset-sm); }
+}
 @utility text-gradient {
   background: linear-gradient(135deg, var(--primary), var(--primary-glow));
   -webkit-background-clip: text;
