@@ -342,8 +342,8 @@ export default function Products() {
                 <button type="button" onClick={() => setOpenForm(false)}
                   className="neu-pressable px-4 py-2 text-sm">Cancel</button>
                 <button type="submit" disabled={save.isPending}
-                  className="neu-pressable neu-primary px-4 py-2 text-sm font-medium">
-                  {save.isPending ? "Saving…" : "Save"}
+                  className="neu-success px-5 py-2 text-sm font-semibold text-white">
+                  {save.isPending ? "Saving…" : "Save Product"}
                 </button>
               </div>
             </form>
