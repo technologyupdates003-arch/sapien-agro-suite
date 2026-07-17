@@ -1,7 +1,0 @@
-Sapien Farmcare — cPanel Static Deployment
-==========================================
-1. Extract the ENTIRE contents of this zip into public_html/ (or a subdirectory).
-2. In cPanel File Manager, enable "Show Hidden Files" to confirm .htaccess uploaded.
-3. Ensure mod_rewrite, mod_deflate, mod_headers are enabled (they are by default).
-4. First visit installs the service worker; subsequent visits work offline.
-5. To force update, hard-refresh (Ctrl+Shift+R) or clear site data once.
