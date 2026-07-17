@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Shield, User as UserIcon, Check } from "lucide-react";
+import { Shield, User as UserIcon, Check, UserPlus, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth, type AppRole } from "@/lib/auth";
 import { dateShort } from "@/lib/format";
+import { createStaff } from "@/lib/staff.functions";
 
 const ALL_ROLES: AppRole[] = ["super_admin", "admin", "manager", "cashier", "distributor", "driver"];
+const ASSIGNABLE_ROLES: AppRole[] = ["admin", "manager", "cashier", "distributor", "driver"];
 
 interface Row {
   id: string;
