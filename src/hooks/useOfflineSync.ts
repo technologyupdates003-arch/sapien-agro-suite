@@ -6,10 +6,13 @@ import {
   listPendingSales,
   removePendingSale,
   markPendingSaleError,
+  listPendingCustomers,
+  removePendingCustomer,
+  markPendingCustomerError,
 } from "@/lib/offline-db";
 
 /**
- * Background drain of the pending offline-sales queue.
+ * Background drain of the pending offline queues (customers → sales).
  * Runs whenever the browser is online, on an interval and on `online` events.
  */
 export function useOfflineSync() {
@@ -24,14 +27,45 @@ export function useOfflineSync() {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
       running.current = true;
       try {
+        // 1. Drain pending customers first, keep a temp→real id map
+        const pendingCustomers = await listPendingCustomers();
+        const idMap: Record<string, string> = {};
+        for (const row of pendingCustomers) {
+          if (cancelled) break;
+          try {
+            const { data, error } = await supabase
+              .from("customers")
+              .insert({ ...row.data, is_active: true })
+              .select("id")
+              .single();
+            if (error) throw error;
+            const realId = (data as { id: string }).id;
+            idMap[row.id] = realId;
+            await removePendingCustomer(row.id);
+          } catch (e) {
+            await markPendingCustomerError(row.id, (e as Error).message);
+            // Don't break — sales that don't reference this temp customer can still sync
+          }
+        }
+
+        // 2. Drain pending sales, rewriting temp customer ids
         const pending = await listPendingSales();
-        if (!pending.length) return;
         let ok = 0;
         for (const row of pending) {
           if (cancelled) break;
+          const payload = { ...(row.payload as Record<string, unknown>) };
+          const custId = payload._customer_id as string | null;
+          if (custId && typeof custId === "string" && custId.startsWith("OFFLINE-CUST-")) {
+            if (idMap[custId]) {
+              payload._customer_id = idMap[custId];
+            } else {
+              // Customer sync still pending — skip this sale for now
+              continue;
+            }
+          }
           try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data, error } = await supabase.rpc("process_sale", row.payload as any);
+            const { data, error } = await supabase.rpc("process_sale", payload as any);
             if (error) throw error;
             await removePendingSale(row.id);
             ok++;
@@ -44,10 +78,12 @@ export function useOfflineSync() {
             break; // stop on first failure to avoid hammering
           }
         }
-        if (ok > 0) {
+
+        if (ok > 0 || Object.keys(idMap).length > 0) {
           qc.invalidateQueries({ queryKey: ["pos_products"] });
           qc.invalidateQueries({ queryKey: ["sales"] });
           qc.invalidateQueries({ queryKey: ["customers"] });
+          qc.invalidateQueries({ queryKey: ["customers_min"] });
           qc.invalidateQueries({ queryKey: ["open_shift"] });
         }
       } finally {
