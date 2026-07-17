@@ -354,7 +354,7 @@ export default function POS() {
         <button
           disabled={cart.length === 0}
           onClick={() => setShowCheckout(true)}
-          className="neu-pressable neu-primary mt-3 py-3 font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="neu-success mt-3 py-3 font-semibold flex items-center justify-center gap-2 text-white disabled:opacity-50"
         >
           <Check className="h-4 w-4" /> Charge {money(total)}
         </button>
@@ -448,7 +448,7 @@ export default function POS() {
               <button
                 disabled={process.isPending || (saleType === "cash" && paid < total) || (saleType === "credit" && !customerId)}
                 onClick={() => process.mutate()}
-                className="neu-pressable neu-primary px-4 py-2 text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+                className="neu-success px-4 py-2 text-sm font-semibold flex items-center gap-2 text-white disabled:opacity-50"
               >
                 {process.isPending ? "Processing…" : <><Check className="h-4 w-4" /> Complete sale</>}
               </button>
@@ -476,7 +476,7 @@ export default function POS() {
                 onClick={() => window.print()}>
                 <Printer className="h-3 w-3" /> Print
               </button>
-              <button className="neu-pressable neu-primary flex-1 py-2 text-sm font-semibold"
+              <button className="neu-success flex-1 py-2 text-sm font-semibold text-white"
                 onClick={() => setReceipt(null)}>
                 New sale
               </button>
