@@ -14,7 +14,13 @@ import { useOpenShift } from "@/hooks/useOpenShift";
 import { Link } from "react-router-dom";
 import { ReceiptPrint, type PrintableSale } from "@/components/ReceiptPrint";
 import { initiateMpesaStk } from "@/lib/mpesa.functions";
-import { cacheGet, cacheSet, enqueuePendingSale } from "@/lib/offline-db";
+import {
+  cacheGet,
+  cacheSet,
+  enqueuePendingSale,
+  enqueuePendingCustomer,
+  appendCachedCustomer,
+} from "@/lib/offline-db";
 
 interface ProductLite {
   id: string;
