@@ -57,6 +57,7 @@ export default function POS() {
   const [saleType, setSaleType] = useState<"cash" | "credit">("cash");
   const [payments, setPayments] = useState<PayLine[]>([{ method: "cash", amount: "", reference: "" }]);
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [receipt, setReceipt] = useState<PrintableSale | null>(null);
   const stkPush = useServerFn(initiateMpesaStk);
 
