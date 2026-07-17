@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { NotificationBell } from "@/components/NotificationBell";
 import { DigitalClock } from "@/components/DigitalClock";
 import { OnlineStatusPill } from "@/components/OnlineStatusPill";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
 
 interface NavItem {
   to: string;
@@ -67,6 +68,8 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  useOfflineSync();
+  
   
 
   const visibleSections = useMemo(

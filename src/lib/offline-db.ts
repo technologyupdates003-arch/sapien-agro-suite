@@ -83,6 +83,14 @@ export async function cacheGetWithMeta<T>(
   }
 }
 
+export interface PendingSale {
+  id: string;
+  payload: unknown;
+  created_at: number;
+  attempts: number;
+  last_error?: string;
+}
+
 export async function pendingSalesCount(): Promise<number> {
   try {
     const db = await getDb();
@@ -90,4 +98,32 @@ export async function pendingSalesCount(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+export async function enqueuePendingSale(payload: unknown): Promise<string> {
+  const db = await getDb();
+  const id = `OFFLINE-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  await db.put("pending_sales", { id, payload, created_at: Date.now(), attempts: 0 });
+  return id;
+}
+
+export async function listPendingSales(): Promise<PendingSale[]> {
+  try {
+    const db = await getDb();
+    return await db.getAllFromIndex("pending_sales", "by-created");
+  } catch {
+    return [];
+  }
+}
+
+export async function removePendingSale(id: string): Promise<void> {
+  const db = await getDb();
+  await db.delete("pending_sales", id);
+}
+
+export async function markPendingSaleError(id: string, error: string): Promise<void> {
+  const db = await getDb();
+  const row = await db.get("pending_sales", id);
+  if (!row) return;
+  await db.put("pending_sales", { ...row, attempts: row.attempts + 1, last_error: error });
 }
