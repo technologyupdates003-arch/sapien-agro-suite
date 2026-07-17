@@ -460,7 +460,7 @@ export default function POS() {
                       value={p.amount} onChange={(e) => {
                         const c = [...payments]; c[i] = { ...p, amount: e.target.value }; setPayments(c);
                       }} />
-                    <input placeholder={p.method === "mpesa" ? "M-Pesa code (stub)" : "Reference"}
+                    <input placeholder={p.method === "mpesa" ? "Customer phone (e.g. 07XX…)" : "Reference"}
                       className="neu-input text-sm py-1.5"
                       value={p.reference} onChange={(e) => {
                         const c = [...payments]; c[i] = { ...p, reference: e.target.value }; setPayments(c);
@@ -468,7 +468,7 @@ export default function POS() {
                   </div>
                   {p.method === "mpesa" && (
                     <div className="mt-2 text-[10px] text-muted-foreground flex items-center gap-1">
-                      <Smartphone className="h-3 w-3" /> STK Push not live yet — payment recorded as stubbed.
+                      <Smartphone className="h-3 w-3" /> STK Push will prompt the customer's phone to confirm.
                     </div>
                   )}
                 </div>
