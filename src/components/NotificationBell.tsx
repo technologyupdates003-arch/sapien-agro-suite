@@ -89,7 +89,7 @@ function useNotifications() {
     queryFn: async (): Promise<DeliveryItem[]> => {
       const { data, error } = await supabase
         .from("deliveries")
-        .select("id, status, address, created_at")
+        .select("id, status, delivery_address, created_at")
         .in("status", ["pending", "assigned", "in_transit"])
         .order("created_at", { ascending: false })
         .limit(6);
