@@ -118,12 +118,12 @@ export default function Shifts() {
         subtitle="Open and close cashier shifts, reconcile cash"
         actions={
           current ? (
-            <button className="neu-pressable neu-primary px-4 py-2 flex items-center gap-2 text-sm font-medium"
+            <button className="neu-success px-4 py-2 flex items-center gap-2 text-sm font-semibold text-white"
               onClick={() => setOpenClose(true)}>
               <Square className="h-4 w-4" /> Close shift
             </button>
           ) : (
-            <button className="neu-pressable neu-primary px-4 py-2 flex items-center gap-2 text-sm font-medium"
+            <button className="neu-success px-4 py-2 flex items-center gap-2 text-sm font-semibold text-white"
               onClick={() => setOpenStart(true)}>
               <Play className="h-4 w-4" /> Open shift
             </button>
@@ -212,7 +212,7 @@ export default function Shifts() {
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setOpenStart(false)} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
               <button type="submit" disabled={start.isPending}
-                className="neu-pressable neu-primary px-4 py-2 text-sm font-medium">
+                className="neu-success px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 {start.isPending ? "Opening…" : "Open shift"}
               </button>
             </div>
@@ -241,7 +241,7 @@ export default function Shifts() {
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setOpenClose(false)} className="neu-pressable px-4 py-2 text-sm">Cancel</button>
               <button type="submit" disabled={close.isPending}
-                className="neu-pressable neu-primary px-4 py-2 text-sm font-medium">
+                className="neu-success px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 {close.isPending ? "Closing…" : "Close shift"}
               </button>
             </div>
