@@ -340,9 +340,33 @@ export default function Products() {
                   {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </Field>
-              <Field label="Pack size">
-                <input type="number" step="0.001" className="neu-input" value={form.pack_size}
-                  onChange={(e) => setForm({ ...form, pack_size: e.target.value })} />
+              <Field label={`Pack size (${form.unit})`}>
+                <div className="flex gap-2">
+                  <select
+                    className="neu-input flex-1"
+                    value={
+                      PACK_PRESETS[form.unit].some((p) => String(p.value) === form.pack_size)
+                        ? form.pack_size
+                        : "__custom"
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== "__custom") setForm({ ...form, pack_size: e.target.value });
+                    }}
+                  >
+                    {PACK_PRESETS[form.unit].map((p) => (
+                      <option key={p.value} value={String(p.value)}>{p.label}</option>
+                    ))}
+                    <option value="__custom">Custom…</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.001"
+                    className="neu-input w-28"
+                    value={form.pack_size}
+                    onChange={(e) => setForm({ ...form, pack_size: e.target.value })}
+                    placeholder="Custom"
+                  />
+                </div>
               </Field>
               <Field label="Reorder level">
                 <input type="number" step="0.001" className="neu-input" value={form.reorder_level}
