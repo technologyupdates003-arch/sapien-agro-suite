@@ -413,16 +413,24 @@ export default function POS() {
             </div>
 
             <div className="grid grid-cols-2 gap-2 mb-4">
-              {(["cash", "credit"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setSaleType(t)}
-                  className={`neu-pressable py-2 text-sm font-medium capitalize ${saleType === t ? "neu-primary" : ""}`}
-                >
-                  {t === "cash" ? "Immediate" : "On credit"}
-                </button>
-              ))}
+              {(["cash", "credit"] as const).map((t) => {
+                const active = saleType === t;
+                return (
+                  <button
+                    key={t}
+                    onClick={() => setSaleType(t)}
+                    className={`py-2.5 text-sm font-semibold capitalize rounded-xl transition-all ${
+                      active
+                        ? "neu-success text-white shadow-md"
+                        : "neu-pressable text-foreground"
+                    }`}
+                  >
+                    {t === "cash" ? "Immediate" : "On credit"}
+                  </button>
+                );
+              })}
             </div>
+
 
             {saleType === "credit" && !customerId && (
               <div className="neu-inset-sm p-3 mb-4 text-xs text-destructive flex items-center gap-2">
