@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart, Search, Plus, Minus, Trash2, Package, User, X,
-  Banknote, Smartphone, CreditCard as CardIcon, Clock, Printer, Check,
+  Banknote, Smartphone, CreditCard as CardIcon, Clock, Printer, Check, UserPlus, ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
