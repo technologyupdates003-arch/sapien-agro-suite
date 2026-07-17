@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { money, qty, dateTime } from "@/lib/format";
+import logo from "@/assets/sapien-logo.png.asset.json";
 
 export interface PrintableSale {
   receipt_no: string;
@@ -9,16 +10,15 @@ export interface PrintableSale {
   balance_due: number;
   sale_type: string;
   payment_status: string;
-  customers: { name: string } | null;
-  branches: { name: string } | null;
+  customers: { name: string; phone?: string | null } | null;
+  branches: { name: string; phone?: string | null; address?: string | null } | null;
+  cashier_name?: string | null;
   sale_items: { product_name: string; quantity: number; unit_price: number; subtotal: number }[];
   payments: { method: string; amount: number; reference: string | null }[];
 }
 
 /**
- * Renders a thermal-style receipt hidden from the screen but visible when the
- * page is printed. The parent triggers `window.print()` — the @media print
- * block hides the rest of the UI and shows only this receipt.
+ * 80mm thermal receipt. Hidden on screen, shown when printing.
  */
 export function ReceiptPrint({ sale }: { sale: PrintableSale }) {
   useEffect(() => {
@@ -32,66 +32,97 @@ export function ReceiptPrint({ sale }: { sale: PrintableSale }) {
         #receipt-print, #receipt-print * { visibility: visible !important; }
         #receipt-print {
           position: absolute !important;
-          left: 0; top: 0; width: 80mm; padding: 4mm;
-          color: #000; background: #fff; font-family: "Courier New", monospace;
+          left: 0; top: 0; width: 80mm; padding: 3mm;
+          color: #000; background: #fff;
+          font-family: "Courier New", ui-monospace, monospace;
+          font-size: 12px; line-height: 1.35;
         }
+        #receipt-print img.rc-logo { display: block; margin: 0 auto 4px; width: 22mm; height: auto; }
+        #receipt-print .rc-center { text-align: center; }
+        #receipt-print .rc-row { display: flex; justify-content: space-between; gap: 4px; }
+        #receipt-print .rc-b { border-top: 1px dashed #000; margin: 4px 0; }
+        #receipt-print table { width: 100%; border-collapse: collapse; }
+        #receipt-print th, #receipt-print td { padding: 1px 0; vertical-align: top; }
+        #receipt-print .rc-bold { font-weight: 700; }
+        #receipt-print .rc-sm { font-size: 10px; }
         @page { size: 80mm auto; margin: 0; }
       }
+      /* Keep it hidden on-screen */
+      #receipt-print { display: none; }
+      @media print { #receipt-print { display: block !important; } }
     `;
     document.head.appendChild(style);
   }, []);
 
+  const branchName = sale.branches?.name ?? "";
+  const branchPhone = sale.branches?.phone ?? "";
+  const branchAddr = sale.branches?.address ?? "";
+
   return (
-    <div id="receipt-print" className="hidden print:block text-[12px] leading-tight">
-      <div className="text-center mb-2">
-        <div className="font-bold text-[14px]">SAPIEN FARMCARE</div>
-        <div>{sale.branches?.name ?? ""}</div>
-        <div>Sales Receipt</div>
+    <div id="receipt-print">
+      <div className="rc-center">
+        <img src={logo.url} alt="" className="rc-logo" />
+        <div className="rc-bold" style={{ fontSize: 14 }}>SAPIEN FARMCARE</div>
+        {branchName && <div>{branchName}</div>}
+        {branchAddr && <div className="rc-sm">{branchAddr}</div>}
+        {branchPhone && <div className="rc-sm">Tel: {branchPhone}</div>}
+        <div className="rc-sm">Sales Receipt</div>
       </div>
-      <div className="border-t border-b border-black py-1 mb-2">
-        <div>Receipt: {sale.receipt_no}</div>
-        <div>Date: {dateTime(sale.created_at)}</div>
-        <div>Customer: {sale.customers?.name ?? "Walk-in"}</div>
-        <div>Type: {sale.sale_type.toUpperCase()}</div>
-      </div>
-      <table className="w-full mb-2">
+
+      <div className="rc-b" />
+      <div className="rc-row"><span>Receipt</span><span className="rc-bold">{sale.receipt_no}</span></div>
+      <div className="rc-row"><span>Date</span><span>{dateTime(sale.created_at)}</span></div>
+      <div className="rc-row"><span>Customer</span><span>{sale.customers?.name ?? "Walk-in"}</span></div>
+      {sale.customers?.phone && (
+        <div className="rc-row"><span>Phone</span><span>{sale.customers.phone}</span></div>
+      )}
+      {sale.cashier_name && (
+        <div className="rc-row"><span>Served by</span><span>{sale.cashier_name}</span></div>
+      )}
+      <div className="rc-row"><span>Type</span><span>{sale.sale_type.toUpperCase()}</span></div>
+
+      <div className="rc-b" />
+      <table>
         <thead>
-          <tr className="border-b border-black">
-            <th className="text-left">Item</th>
-            <th className="text-right">Qty</th>
-            <th className="text-right">Price</th>
-            <th className="text-right">Total</th>
+          <tr style={{ borderBottom: "1px dashed #000" }}>
+            <th style={{ textAlign: "left" }}>Item</th>
+            <th style={{ textAlign: "right" }}>Qty</th>
+            <th style={{ textAlign: "right" }}>Price</th>
+            <th style={{ textAlign: "right" }}>Total</th>
           </tr>
         </thead>
         <tbody>
           {sale.sale_items.map((it, i) => (
             <tr key={i}>
-              <td>{it.product_name}</td>
-              <td className="text-right">{qty(it.quantity)}</td>
-              <td className="text-right">{money(it.unit_price)}</td>
-              <td className="text-right">{money(it.subtotal)}</td>
+              <td style={{ textAlign: "left" }}>{it.product_name}</td>
+              <td style={{ textAlign: "right" }}>{qty(it.quantity)}</td>
+              <td style={{ textAlign: "right" }}>{money(it.unit_price)}</td>
+              <td style={{ textAlign: "right" }}>{money(it.subtotal)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="border-t border-black pt-1 space-y-0.5">
-        <div className="flex justify-between font-bold">
-          <span>TOTAL</span><span>{money(sale.total)}</span>
-        </div>
-        {sale.payments.map((p, i) => (
-          <div key={i} className="flex justify-between">
-            <span>{p.method.toUpperCase()}{p.reference ? ` (${p.reference})` : ""}</span>
-            <span>{money(p.amount)}</span>
-          </div>
-        ))}
-        {sale.balance_due > 0 && (
-          <div className="flex justify-between font-bold">
-            <span>BALANCE DUE</span><span>{money(sale.balance_due)}</span>
-          </div>
-        )}
+
+      <div className="rc-b" />
+      <div className="rc-row rc-bold" style={{ fontSize: 13 }}>
+        <span>TOTAL</span><span>{money(sale.total)}</span>
       </div>
-      <div className="text-center mt-3 text-[10px]">
-        Thank you for your business!
+      {sale.payments.map((p, i) => (
+        <div key={i} className="rc-row">
+          <span>{p.method.toUpperCase()}{p.reference ? ` (${p.reference})` : ""}</span>
+          <span>{money(p.amount)}</span>
+        </div>
+      ))}
+      {sale.balance_due > 0 && (
+        <div className="rc-row rc-bold">
+          <span>BALANCE DUE</span><span>{money(sale.balance_due)}</span>
+        </div>
+      )}
+
+      <div className="rc-b" />
+      <div className="rc-center rc-sm">
+        Thank you for choosing Sapien Farmcare!<br />
+        Goods once sold are non-refundable.
       </div>
     </div>
   );
