@@ -1,0 +1,26 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /
+
+# Serve real files & directories as-is
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# SPA fallback
+RewriteRule ^ index.html [L]
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/png .png
+  AddType application/javascript .js
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "sw\.js$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(webmanifest|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
