@@ -9,17 +9,7 @@
   "background_color": "#e6ecf2",
   "theme_color": "#2f7d32",
   "icons": [
-    {
-      "src": "/__l5e/assets-v1/92d203a8-7aff-43a6-aa99-e085833934ba/sapien-logo.png",
-      "sizes": "any",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/__l5e/assets-v1/92d203a8-7aff-43a6-aa99-e085833934ba/sapien-logo.png",
-      "sizes": "any",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/favicon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "256x256", "type": "image/png", "purpose": "maskable" }
   ]
 }

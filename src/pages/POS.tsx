@@ -14,7 +14,13 @@ import { useOpenShift } from "@/hooks/useOpenShift";
 import { Link } from "react-router-dom";
 import { ReceiptPrint, type PrintableSale } from "@/components/ReceiptPrint";
 import { initiateMpesaStk } from "@/lib/mpesa.functions";
-import { cacheGet, cacheSet, enqueuePendingSale } from "@/lib/offline-db";
+import {
+  cacheGet,
+  cacheSet,
+  enqueuePendingSale,
+  enqueuePendingCustomer,
+  appendCachedCustomer,
+} from "@/lib/offline-db";
 
 interface ProductLite {
   id: string;
@@ -737,26 +743,47 @@ function NewCustomerModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [creditLimit, setCreditLimit] = useState("0");
   const [saving, setSaving] = useState(false);
 
+  const isNetworkError = (err: unknown) => {
+    const msg = (err as { message?: string })?.message ?? "";
+    return /fetch|network|failed to fetch|load failed|timeout|networkerror/i.test(msg);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
+    const payload = {
+      name: name.trim(),
+      phone: phone.trim() || null,
+      credit_limit: Number(creditLimit) || 0,
+    };
+
+    const goOffline = async () => {
+      const tempId = await enqueuePendingCustomer(payload);
+      await appendCachedCustomer({ id: tempId, ...payload, current_balance: 0 });
+      toast.success("Offline — customer queued & will sync when online");
+      onCreated(tempId);
+    };
+
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await goOffline();
+        return;
+      }
       const { data, error } = await supabase
         .from("customers")
-        .insert({
-          name: name.trim(),
-          phone: phone.trim() || null,
-          credit_limit: Number(creditLimit) || 0,
-          is_active: true,
-        })
+        .insert({ ...payload, is_active: true })
         .select("id")
         .single();
       if (error) throw error;
       toast.success("Customer added");
       onCreated((data as { id: string }).id);
     } catch (err) {
-      toast.error((err as Error).message);
+      if (isNetworkError(err)) {
+        await goOffline();
+      } else {
+        toast.error((err as Error).message);
+      }
     } finally {
       setSaving(false);
     }
