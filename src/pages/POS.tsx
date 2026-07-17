@@ -394,14 +394,14 @@ export default function POS() {
         </div>
 
         <div className="mb-3">
-          <select className="neu-input text-sm" value={customerId}
-            onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">Walk-in customer</option>
-            {customers.map((c: { id: string; name: string; current_balance: number }) => (
-              <option key={c.id} value={c.id}>{c.name}{c.current_balance > 0 ? ` — owes ${money(c.current_balance)}` : ""}</option>
-            ))}
-          </select>
+          <CustomerPicker
+            customers={customers as CustomerMin[]}
+            value={customerId}
+            onChange={setCustomerId}
+            onAddNew={() => setShowNewCustomer(true)}
+          />
         </div>
+
 
         <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-2">
           {cart.length === 0 && (
