@@ -24,12 +24,14 @@ interface Stats {
 }
 
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, hasAnyRole, hasRole } = useAuth();
+  const isCashierOnly = hasRole("cashier") && !hasAnyRole(["admin", "super_admin", "manager"]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [trend, setTrend] = useState<{ day: string; total: number }[]>([]);
   const [top, setTop] = useState<{ name: string; qty: number }[]>([]);
 
   useEffect(() => {
+    if (isCashierOnly) return;
     (async () => {
       const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
       const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6); weekAgo.setHours(0, 0, 0, 0);
