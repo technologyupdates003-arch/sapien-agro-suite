@@ -1,8 +1,24 @@
 
-CREATE TYPE public.payment_method AS ENUM ('cash','mpesa','card','bank_transfer','credit','other');
-CREATE TYPE public.payment_status AS ENUM ('paid','partial','credit','void');
-CREATE TYPE public.sale_type AS ENUM ('cash','credit');
-CREATE TYPE public.shift_status AS ENUM ('open','closed');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_method' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.payment_method AS ENUM ('cash','mpesa','card','bank_transfer','credit','other');
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_status' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.payment_status AS ENUM ('paid','partial','credit','void');
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'sale_type' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.sale_type AS ENUM ('cash','credit');
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'shift_status' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.shift_status AS ENUM ('open','closed');
+  END IF;
+END $$;
 
 -- ================= customers =================
 CREATE TABLE public.customers (
@@ -280,6 +296,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.process_sale(uuid,uuid,uuid,sale_type,numeric,numeric,text,jsonb,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.process_sale(uuid,uuid,uuid,sale_type,numeric,numeric,text,jsonb,jsonb) TO authenticated;
 
 -- ================= record_credit_payment RPC =================
 CREATE OR REPLACE FUNCTION public.record_credit_payment(

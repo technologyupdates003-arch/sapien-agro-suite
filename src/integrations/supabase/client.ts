@@ -29,14 +29,22 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
-  // Fall back to process.env for SSR (server-side rendering)
+  // Fall back to process.env only for SSR.
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
+  if (import.meta.env.DEV) {
+    const keyType = SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_') ? 'new' : 'jwt';
+    const maskedKey = SUPABASE_PUBLISHABLE_KEY
+      ? `${SUPABASE_PUBLISHABLE_KEY.slice(0, 8)}...${SUPABASE_PUBLISHABLE_KEY.slice(-8)}`
+      : "<missing>";
+    console.debug(`[Supabase] client key(${keyType}) ${maskedKey} url=${SUPABASE_URL}`);
+  }
+
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [
-      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
+      ...(!SUPABASE_URL ? ['SUPABASE_URL or VITE_SUPABASE_URL'] : []),
+      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_PUBLISHABLE_KEY'] : []),
     ];
     const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
     console.error(`[Supabase] ${message}`);

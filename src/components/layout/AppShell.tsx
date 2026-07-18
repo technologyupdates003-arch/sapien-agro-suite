@@ -42,8 +42,13 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { to: "/products", label: "Products", icon: Package, roles: ["admin", "super_admin", "manager"] },
       { to: "/inventory", label: "Stock Movements", icon: Boxes, roles: ["admin", "super_admin", "manager"] },
+      { to: "/stores", label: "Stores", icon: Boxes, roles: ["admin", "super_admin", "manager"] },
+      { to: "/transfers", label: "Transfers", icon: RouteIcon, roles: ["admin", "super_admin", "manager"] },
       { to: "/suppliers", label: "Suppliers", icon: Truck, roles: ["admin", "super_admin", "manager"] },
+      { to: "/supplier-dashboard", label: "Supplier Dashboard", icon: ClipboardList, roles: ["admin", "super_admin", "manager"] },
       { to: "/purchases", label: "Purchases", icon: ClipboardList, roles: ["admin", "super_admin", "manager"] },
+      { to: "/audit-logs", label: "Audit Logs", icon: Clock, roles: ["admin", "super_admin", "manager"] },
+      { to: "/offline-queue", label: "Offline Queue", icon: Bell, roles: ["admin", "super_admin", "manager"] },
     ],
   },
   {

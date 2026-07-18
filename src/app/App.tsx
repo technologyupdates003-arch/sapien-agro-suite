@@ -14,6 +14,11 @@ import Credits from "@/pages/Credits";
 import Customers from "@/pages/Customers";
 import Suppliers from "@/pages/Suppliers";
 import Purchases from "@/pages/Purchases";
+import Stores from "@/pages/Stores";
+import Transfers from "@/pages/Transfers";
+import SupplierDashboard from "@/pages/SupplierDashboard";
+import AuditLogs from "@/pages/AuditLogs";
+import OfflineQueue from "@/pages/OfflineQueue";
 import Staff from "@/pages/Staff";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
@@ -44,7 +49,12 @@ export default function App() {
             <Route path="/credits" element={<Credits />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/suppliers" element={<Suppliers />} />
+            <Route path="/supplier-dashboard" element={<SupplierDashboard />} />
             <Route path="/purchases" element={<Purchases />} />
+            <Route path="/stores" element={<Stores />} />
+            <Route path="/transfers" element={<Transfers />} />
+            <Route path="/audit-logs" element={<AuditLogs />} />
+            <Route path="/offline-queue" element={<OfflineQueue />} />
             <Route path="/staff" element={<Staff />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/distributor" element={<Distributor />} />

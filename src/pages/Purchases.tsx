@@ -17,6 +17,9 @@ interface PO {
   order_date: string;
   expected_date: string | null;
   received_date: string | null;
+  payment_type: string | null;
+  payment_period: number | null;
+  due_date: string | null;
   subtotal: number;
   tax: number;
   total: number;
@@ -60,6 +63,9 @@ export default function Purchases() {
 
   const [supplierId, setSupplierId] = useState("");
   const [branchId, setBranchId] = useState("");
+  const [paymentType, setPaymentType] = useState<'paid_on_delivery' | 'credit'>('paid_on_delivery');
+  const [paymentPeriod, setPaymentPeriod] = useState('0');
+  const [dueDate, setDueDate] = useState('');
   const [expected, setExpected] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -109,7 +115,7 @@ export default function Purchases() {
   );
 
   const resetForm = () => {
-    setSupplierId(""); setBranchId(""); setExpected(""); setNotes(""); setLines([]);
+    setSupplierId(""); setBranchId(""); setPaymentType('paid_on_delivery'); setPaymentPeriod('0'); setDueDate(''); setExpected(""); setNotes(""); setLines([]);
   };
 
   const create = useMutation({
@@ -121,12 +127,23 @@ export default function Purchases() {
       const subtotal = valid.reduce((s, l) => s + Number(l.quantity) * Number(l.unit_cost), 0);
       const order_no = `PO-${Date.now().toString().slice(-8)}`;
 
+      const due_date_value = paymentType === 'credit'
+        ? dueDate || (Number(paymentPeriod) > 0 ? new Date(Date.now() + Number(paymentPeriod) * 86400000).toISOString().slice(0, 10) : null)
+        : null;
+
+      if (paymentType === 'credit' && !due_date_value) {
+        throw new Error("Credit purchases require a payment period or due date");
+      }
+
       const { data: po, error: e1 } = await supabase
         .from("purchase_orders")
         .insert({
           order_no,
           supplier_id: supplierId,
           branch_id: branchId,
+          payment_type: paymentType,
+          payment_period: paymentType === 'credit' ? Number(paymentPeriod) || null : null,
+          due_date: due_date_value,
           expected_date: expected || null,
           notes: notes || null,
           status: "ordered",
@@ -335,6 +352,23 @@ export default function Purchases() {
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Expected date</label>
                   <input type="date" className="neu-input" value={expected} onChange={(e) => setExpected(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Payment terms</label>
+                  <select className="neu-input" value={paymentType} onChange={(e) => setPaymentType(e.target.value as 'paid_on_delivery' | 'credit')}>
+                    <option value="paid_on_delivery">Paid on delivery</option>
+                    <option value="credit">Purchase on credit</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Payment period (days)</label>
+                  <input type="number" min="0" className="neu-input" value={paymentPeriod} onChange={(e) => setPaymentPeriod(e.target.value)} disabled={paymentType !== 'credit'} />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Due date</label>
+                  <input type="date" className="neu-input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} disabled={paymentType !== 'credit'} />
                 </div>
               </div>
 

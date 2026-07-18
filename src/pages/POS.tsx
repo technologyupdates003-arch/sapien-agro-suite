@@ -195,17 +195,50 @@ export default function POS() {
       if (saleType === "credit" && !customerId) throw new Error("Choose a customer for credit sales");
       if (saleType === "cash" && paid < total) throw new Error("Cash sale not fully paid");
 
+      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      const mpesaResults: { reference: string | null; checkoutId?: string }[] = [];
+      const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+        Promise.race([
+          p,
+          new Promise<T>((_, rej) => setTimeout(() => rej(new Error("Request timeout")), ms)),
+        ]);
+
+      const payload = {
+        _branch_id: branchId,
+        _shift_id: shift.data.id,
+        _customer_id: customerId || null,
+        _sale_type: saleType,
+        _discount: Number(discount) || 0,
+        _tax: 0,
+        _notes: null,
+        _items: cart.map((l) => ({
+          product_id: l.product_id,
+          product_name: l.name,
+          quantity: l.quantity,
+          unit_price: l.unit_price,
+          cost_price: l.cost_price,
+        })),
+        _payments: payments
+          .filter((p) => Number(p.amount) > 0)
+          .map((p) => ({
+            method: p.method,
+            amount: Number(p.amount),
+            reference: null,
+            mpesa_status: p.method === "mpesa" ? "stubbed" : null,
+          })),
+      };
+
+      if (isOffline) {
+        const tempId = await enqueuePendingSale(payload);
+        toast.success("Offline — sale queued & will sync when online");
+        return buildOfflineReceipt(tempId);
+      }
+
       // Fire STK push for any M-Pesa payment line — best effort, non-blocking.
       // If the STK helper stalls, fails, or isn't configured (e.g. static SPA build),
       // we still complete the sale and print the receipt; the line is marked as `stubbed`
       // so it can be reconciled later.
       const mpesaLines = payments.filter((p) => p.method === "mpesa" && Number(p.amount) > 0);
-      const mpesaResults: { reference: string | null; checkoutId?: string }[] = [];
-      const withTimeout = <T,>(p: Promise<T>, ms: number) =>
-        Promise.race([
-          p,
-          new Promise<T>((_, rej) => setTimeout(() => rej(new Error("STK push timeout")), ms)),
-        ]);
       for (const line of mpesaLines) {
         if (!line.reference) continue; // no phone → treat as stubbed, don't block
         try {
@@ -228,21 +261,8 @@ export default function POS() {
         }
       }
 
-      const payload = {
-        _branch_id: branchId,
-        _shift_id: shift.data.id,
-        _customer_id: customerId || null,
-        _sale_type: saleType,
-        _discount: Number(discount) || 0,
-        _tax: 0,
-        _notes: null,
-        _items: cart.map((l) => ({
-          product_id: l.product_id,
-          product_name: l.name,
-          quantity: l.quantity,
-          unit_price: l.unit_price,
-          cost_price: l.cost_price,
-        })),
+      const finalPayload = {
+        ...payload,
         _payments: payments
           .filter((p) => Number(p.amount) > 0)
           .map((p) => {
@@ -282,7 +302,31 @@ export default function POS() {
 
       const isNetworkError = (err: unknown) => {
         const msg = (err as { message?: string })?.message ?? "";
-        return /fetch|network|failed to fetch|load failed|timeout|networkerror/i.test(msg);
+        return /fetch|network|failed to fetch|load failed|timeout|networkerror|offline/i.test(msg);
+      };
+
+      const buildPartialReceipt = (receiptNo: string): PrintableSale => {
+        const branchName = "";
+        const cust = customers.find((c: { id: string; name: string }) => c.id === customerId) ?? null;
+        return {
+          receipt_no: receiptNo,
+          created_at: new Date().toISOString(),
+          total,
+          amount_paid: saleType === "credit" ? paid : total,
+          balance_due: saleType === "credit" ? Math.max(0, total - paid) : 0,
+          sale_type: saleType,
+          payment_status: saleType === "credit" ? (paid <= 0 ? "credit" : paid < total ? "partial" : "paid") : "paid",
+          customers: cust ? { name: cust.name, phone: null } : null,
+          branches: { name: branchName, phone: null, address: null },
+          cashier_name: profile?.full_name ?? user?.email ?? null,
+          sale_items: cart.map((l) => ({
+            product_name: l.name, quantity: l.quantity, unit_price: l.unit_price,
+            subtotal: l.quantity * l.unit_price,
+          })),
+          payments: payload._payments.map((p) => ({
+            method: p.method, amount: p.amount, reference: p.reference,
+          })),
+        };
       };
 
       // Offline path — queue and return a local receipt
@@ -292,21 +336,29 @@ export default function POS() {
         return buildOfflineReceipt(tempId);
       }
 
+      let processedSaleInfo: { sale_id: string; receipt_no: string; total: number; balance_due: number } | null = null;
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data, error } = await supabase.rpc("process_sale", payload as any);
+        const { data, error } = await withTimeout(supabase.rpc("process_sale", payload as any), 15000);
         if (error) throw error;
-        const info = data as { sale_id: string; receipt_no: string; total: number; balance_due: number };
+        processedSaleInfo = data as { sale_id: string; receipt_no: string; total: number; balance_due: number };
 
         // Fetch the full sale for printing
-        const { data: full, error: fe } = await supabase
-          .from("sales")
-          .select("receipt_no,created_at,total,amount_paid,balance_due,sale_type,payment_status,customers(name,phone),branches(name,phone,address),sale_items(product_name,quantity,unit_price,subtotal),payments(method,amount,reference)")
-          .eq("id", info.sale_id)
-          .single();
+        const { data: full, error: fe } = await withTimeout(
+          supabase
+            .from("sales")
+            .select("receipt_no,created_at,total,amount_paid,balance_due,sale_type,payment_status,customers(name,phone),branches(name,phone,address),sale_items(product_name,quantity,unit_price,subtotal),payments(method,amount,reference)")
+            .eq("id", processedSaleInfo.sale_id)
+            .single(),
+          15000,
+        );
         if (fe) throw fe;
         return { ...(full as unknown as PrintableSale), cashier_name: profile?.full_name ?? user?.email ?? null };
       } catch (e) {
+        if (processedSaleInfo && isNetworkError(e)) {
+          toast.success(`Sale recorded as ${processedSaleInfo.receipt_no} (offline receipt)`);
+          return buildPartialReceipt(processedSaleInfo.receipt_no);
+        }
         if (isNetworkError(e)) {
           const tempId = await enqueuePendingSale(payload);
           toast.success("Network error — sale queued & will sync when online");

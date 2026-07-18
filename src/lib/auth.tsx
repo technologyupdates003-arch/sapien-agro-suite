@@ -56,12 +56,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    const initSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        console.error("Supabase session check failed", error);
+        await supabase.auth.signOut();
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setRoles([]);
+        setLoading(false);
+        return;
+      }
+
       setSession(data.session);
       setUser(data.session?.user ?? null);
-      if (data.session?.user) await loadProfileAndRoles(data.session.user.id);
+      if (data.session?.user) {
+        try {
+          await loadProfileAndRoles(data.session.user.id);
+        } catch (err) {
+          console.error("Failed to load profile or roles", err);
+          await supabase.auth.signOut();
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          setRoles([]);
+        }
+      }
       setLoading(false);
-    });
+    };
+
+    void initSession();
 
     return () => sub.subscription.unsubscribe();
   }, []);
