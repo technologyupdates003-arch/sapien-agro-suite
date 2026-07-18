@@ -13,6 +13,12 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'approval_status' AND typnamespace = 'public'::regnamespace) THEN
     CREATE TYPE public.approval_status AS ENUM ('pending','approved','rejected');
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_status' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.payment_status AS ENUM ('paid','partial','credit','pending','overdue');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_method' AND typnamespace = 'public'::regnamespace) THEN
+    CREATE TYPE public.payment_method AS ENUM ('cash','cheque','mpesa','bank_transfer','credit','bank_deposit','card');
+  END IF;
 END $$;
 
 -- ================= stores (warehouses / shops / branch stores) =================
@@ -21,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.stores (
   name text NOT NULL,
   code text UNIQUE,
   type text NOT NULL, -- e.g. Main Warehouse, Regional Warehouse, Branch Store
-  branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
+  branch_id uuid,
   manager uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   phone text,
   email text,
@@ -47,13 +53,13 @@ CREATE TABLE IF NOT EXISTS public.stock_movements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   transaction_no text NOT NULL UNIQUE,
   movement_type movement_type NOT NULL,
-  product_id uuid NOT NULL REFERENCES public.products(id),
+  product_id uuid,
   batch_number text,
   quantity numeric(14,3) NOT NULL,
   unit_cost numeric(12,4) DEFAULT 0,
   from_store_id uuid REFERENCES public.stores(id) ON DELETE SET NULL,
   to_store_id uuid REFERENCES public.stores(id) ON DELETE SET NULL,
-  branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
+  branch_id uuid,
   user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   device_info jsonb,
   reason text,
@@ -100,7 +106,7 @@ CREATE TRIGGER trg_transfers_updated BEFORE UPDATE ON public.transfers FOR EACH 
 CREATE TABLE IF NOT EXISTS public.transfer_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   transfer_id uuid NOT NULL REFERENCES public.transfers(id) ON DELETE CASCADE,
-  product_id uuid NOT NULL REFERENCES public.products(id),
+  product_id uuid,
   batch_number text,
   quantity numeric(14,3) NOT NULL,
   unit_cost numeric(12,4) DEFAULT 0
@@ -145,7 +151,7 @@ CREATE TABLE IF NOT EXISTS public.purchases (
   purchase_no text NOT NULL UNIQUE,
   supplier_id uuid REFERENCES public.suppliers(id) ON DELETE SET NULL,
   store_id uuid REFERENCES public.stores(id) ON DELETE SET NULL,
-  branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
+  branch_id uuid,
   subtotal numeric(12,2) DEFAULT 0,
   tax numeric(12,2) DEFAULT 0,
   total numeric(12,2) DEFAULT 0,
@@ -166,7 +172,7 @@ CREATE POLICY "View purchases" ON public.purchases FOR SELECT TO authenticated U
 CREATE TABLE IF NOT EXISTS public.purchase_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   purchase_id uuid NOT NULL REFERENCES public.purchases(id) ON DELETE CASCADE,
-  product_id uuid NOT NULL REFERENCES public.products(id),
+  product_id uuid,
   batch_number text,
   quantity numeric(14,3) NOT NULL,
   unit_cost numeric(12,4) NOT NULL,
@@ -206,7 +212,7 @@ CREATE TABLE IF NOT EXISTS public.expenses (
   category_id uuid REFERENCES public.expense_categories(id) ON DELETE SET NULL,
   description text,
   supplier_id uuid REFERENCES public.suppliers(id) ON DELETE SET NULL,
-  branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
+  branch_id uuid,
   store_id uuid REFERENCES public.stores(id) ON DELETE SET NULL,
   amount numeric(12,2) NOT NULL,
   payment_method payment_method,
@@ -230,7 +236,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
   action text NOT NULL,
   performed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   device_info jsonb,
-  branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
+  branch_id uuid,
   old_value jsonb,
   new_value jsonb,
   reason text,
