@@ -81,7 +81,8 @@ BEGIN
     UPDATE public.purchase_items SET quantity = (_item->>'quantity')::numeric, unit_cost = (_item->>'unit_cost')::numeric, subtotal = ((_item->>'quantity')::numeric * (_item->>'unit_cost')::numeric)
     WHERE purchase_id = _purchase_id AND product_id = (_item->>'product_id')::uuid;
 
-    PERFORM public.apply_stock_movement((_item->>'product_id')::uuid, _branch_for_movement, 'purchase'::stock_movement_type, (_item->>'quantity')::numeric, (_item->>'unit_cost')::numeric, _purchase_no, COALESCE(_item->>'batch_number',NULL));
+    INSERT INTO public.stock_movements(transaction_no, movement_type, product_id, batch_number, quantity, unit_cost, from_store_id, branch_id, user_id, approval_status, created_at)
+    VALUES(_purchase_no, 'purchase'::movement_type, (_item->>'product_id')::uuid, (_item->>'batch_number'), (_item->>'quantity')::numeric, (_item->>'unit_cost')::numeric, _store_id, _branch_for_movement, _uid, 'approved'::approval_status, now());
   END LOOP;
 
   -- insert payments
@@ -148,14 +149,9 @@ BEGIN
   SELECT branch_id INTO _branch_to FROM public.stores WHERE id = _t.to_store_id LIMIT 1;
 
   FOR _item IN SELECT * FROM public.transfer_items WHERE transfer_id = _transfer_id LOOP
-    -- decrease from branch
-    IF _branch_from IS NOT NULL THEN
-      PERFORM public.apply_stock_movement(_item.product_id,_branch_from,'transfer_out'::stock_movement_type,_item.quantity,_item.unit_cost,_t.transfer_no,NULL);
-    END IF;
-    -- increase to branch
-    IF _branch_to IS NOT NULL THEN
-      PERFORM public.apply_stock_movement(_item.product_id,_branch_to,'transfer_in'::stock_movement_type,_item.quantity,_item.unit_cost,_t.transfer_no,NULL);
-    END IF;
+    -- Create stock movements for the transfer
+    INSERT INTO public.stock_movements(transaction_no, movement_type, product_id, batch_number, quantity, unit_cost, from_store_id, to_store_id, branch_id, user_id, approval_status, created_at)
+    VALUES(_t.transfer_no, 'store_to_store'::movement_type, _item.product_id, _item.batch_number, _item.quantity, _item.unit_cost, _t.from_store_id, _t.to_store_id, _branch_from, _uid, 'approved'::approval_status, now());
   END LOOP;
 
   UPDATE public.transfers SET status = 'received', receive_date = now() WHERE id = _transfer_id;
@@ -173,18 +169,22 @@ DECLARE
   _old jsonb := NULL;
   _new jsonb := NULL;
   _action text := TG_OP;
+  _id uuid := NULL;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     _old := to_jsonb(OLD);
+    _id := COALESCE((OLD).id, NULL);
   ELSIF TG_OP = 'INSERT' THEN
     _new := to_jsonb(NEW);
+    _id := COALESCE((NEW).id, NULL);
   ELSIF TG_OP = 'UPDATE' THEN
     _old := to_jsonb(OLD);
     _new := to_jsonb(NEW);
+    _id := COALESCE((NEW).id, (OLD).id, NULL);
   END IF;
 
   INSERT INTO public.audit_logs(source_table, source_id, action, performed_by, device_info, branch_id, old_value, new_value, reason, reference_no, created_at)
-  VALUES(TG_TABLE_NAME, COALESCE((NEW.*)::jsonb ->> 'id', (OLD.*)::jsonb ->> 'id')::uuid, _action, auth.uid(), NULL, NULL, _old, _new, NULL, NULL, now());
+  VALUES(TG_TABLE_NAME, _id, _action, auth.uid(), NULL, NULL, _old, _new, NULL, NULL, now());
 
   RETURN NULL;
 END;
