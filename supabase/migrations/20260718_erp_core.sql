@@ -1,25 +1,15 @@
 -- ERP core migration: stores, stock movements, transfers, suppliers, purchases, expenses, audit, offline queue
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'movement_type' AND typnamespace = 'public'::regnamespace) THEN
-    CREATE TYPE public.movement_type AS ENUM (
-      'purchase','sale','return_to_supplier','customer_return','adjustment','damaged','expired',
-      'store_to_shop','store_to_branch','branch_to_branch','branch_to_store','shop_to_store',
-      'internal_consumption','sample','donation','inventory_count'
-    );
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'transfer_status' AND typnamespace = 'public'::regnamespace) THEN
-    CREATE TYPE public.transfer_status AS ENUM ('draft','approved','dispatched','in_transit','received','cancelled');
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'approval_status' AND typnamespace = 'public'::regnamespace) THEN
-    CREATE TYPE public.approval_status AS ENUM ('pending','approved','rejected');
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_status' AND typnamespace = 'public'::regnamespace) THEN
-    CREATE TYPE public.payment_status AS ENUM ('paid','partial','credit','pending','overdue');
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_method' AND typnamespace = 'public'::regnamespace) THEN
-    CREATE TYPE public.payment_method AS ENUM ('cash','cheque','mpesa','bank_transfer','credit','bank_deposit','card');
-  END IF;
-END $$;
+
+-- Create ENUM types
+CREATE TYPE IF NOT EXISTS public.movement_type AS ENUM (
+  'purchase','sale','return_to_supplier','customer_return','adjustment','damaged','expired',
+  'store_to_shop','store_to_branch','branch_to_branch','branch_to_store','shop_to_store',
+  'internal_consumption','sample','donation','inventory_count'
+);
+CREATE TYPE IF NOT EXISTS public.transfer_status AS ENUM ('draft','approved','dispatched','in_transit','received','cancelled');
+CREATE TYPE IF NOT EXISTS public.approval_status AS ENUM ('pending','approved','rejected');
+CREATE TYPE IF NOT EXISTS public.payment_status AS ENUM ('paid','partial','credit','pending','overdue');
+CREATE TYPE IF NOT EXISTS public.payment_method AS ENUM ('cash','cheque','mpesa','bank_transfer','credit','bank_deposit','card');
 
 -- ================= stores (warehouses / shops / branch stores) =================
 CREATE TABLE IF NOT EXISTS public.stores (
