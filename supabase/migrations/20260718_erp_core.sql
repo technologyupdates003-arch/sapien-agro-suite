@@ -45,8 +45,6 @@ CREATE POLICY "View stores" ON public.stores FOR SELECT TO authenticated USING (
 CREATE POLICY "Manage stores" ON public.stores FOR ALL TO authenticated
   USING (has_role(auth.uid(),'admin') OR has_role(auth.uid(),'super_admin'))
   WITH CHECK (has_role(auth.uid(),'admin') OR has_role(auth.uid(),'super_admin'));
-DROP TRIGGER IF EXISTS trg_stores_updated ON public.stores;
-CREATE TRIGGER trg_stores_updated BEFORE UPDATE ON public.stores FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- ================= stock_movements =================
 CREATE TABLE IF NOT EXISTS public.stock_movements (
@@ -99,8 +97,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.transfers TO authenticated;
 GRANT ALL ON public.transfers TO service_role;
 ALTER TABLE public.transfers ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "View transfers" ON public.transfers FOR SELECT TO authenticated USING (true);
-DROP TRIGGER IF EXISTS trg_transfers_updated ON public.transfers;
-CREATE TRIGGER trg_transfers_updated BEFORE UPDATE ON public.transfers FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- transfer_items linking transfers to products and quantities
 CREATE TABLE IF NOT EXISTS public.transfer_items (
@@ -142,8 +138,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.suppliers TO authenticated;
 GRANT ALL ON public.suppliers TO service_role;
 ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "View suppliers" ON public.suppliers FOR SELECT TO authenticated USING (true);
-DROP TRIGGER IF EXISTS trg_suppliers_updated ON public.suppliers;
-CREATE TRIGGER trg_suppliers_updated BEFORE UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- ================= purchases =================
 CREATE TABLE IF NOT EXISTS public.purchases (
@@ -267,7 +261,5 @@ ALTER TABLE public.offline_queue ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Own offline queue" ON public.offline_queue FOR ALL TO authenticated
   USING (user_id = auth.uid() OR has_role(auth.uid(),'admin') OR has_role(auth.uid(),'super_admin'))
   WITH CHECK (user_id = auth.uid() OR has_role(auth.uid(),'admin') OR has_role(auth.uid(),'super_admin'));
-DROP TRIGGER IF EXISTS trg_offline_queue_updated ON public.offline_queue;
-CREATE TRIGGER trg_offline_queue_updated BEFORE UPDATE ON public.offline_queue FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- Notes: Further wiring required: triggers to insert audit_logs on changes, functions to apply stock movements and update store inventory, views for supplier ledger/reporting, and materialized views or scheduled refreshes for heavy reports.
