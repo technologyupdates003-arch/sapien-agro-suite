@@ -1,39 +1,19 @@
-## Offline Capabilities — Phase 1
+## Sapien POS data bridge
 
-Making Sapien Farmcare work when the internet drops (common in rural agrovet locations). Two independent layers.
+Implement the uploaded bridge contract as a server-side MariaDB importer, test it with mocked HTTP and database adapters, and document the setup for Qoder. Keep all bridge and database credentials out of browser code, source files, logs, and the documentation ZIP. Do not connect to a real destination or transfer production data until the destination is explicitly confirmed.
 
-### Layer A — Installable app shell (works offline)
+### User-facing result
 
-- Install `vite-plugin-pwa` and add a manifest so the app can be added to phone/tablet home screens with the Sapien logo.
-- Generate a service worker (`/sw.js`, `autoUpdate`) that caches the app shell and static assets on first visit so the interface still loads with no signal.
-- Register the SW only in production and only outside Lovable preview / iframes, with a `?sw=off` kill switch (per Lovable's PWA safety rules).
-- HTML uses `NetworkFirst` so deploys don't get stuck; hashed JS/CSS use `CacheFirst`.
+- An admin-only sync status screen reads only `bridge_sync_state` from MariaDB through a bearer-protected status endpoint.
+- A server-side importer validates the manifest, imports only approved tables and fields in foreign-key order, upserts by source `id`, checkpoints each batch durably, and handles retries/acknowledgements idempotently.
+- A MariaDB schema and Qoder guide explain setup, secret handling, manual execution, and the status endpoint. A ZIP contains documentation and schema only, without credentials.
+- Mock-only tests cover dependency ordering, pagination, rate/server retries, idempotent replay, acknowledgement lifecycle, and recovery after partial failure.
 
-### Layer B — Offline sales queue
+### Technical approach
 
-Cashiers can keep ringing up sales when offline; sales sync automatically when the connection returns.
-
-- **Local cache of reference data** — products (with stock), categories, customers, and the open shift saved to IndexedDB on every successful fetch. POS reads from cache when offline.
-- **Pending sales queue** — when `navigator.onLine === false` (or the `process_sale` RPC fails with a network error), the sale is written to an IndexedDB `pending_sales` store with all the same payload fields, a locally-generated temp receipt number (`OFFLINE-…`), and a thermal receipt is still printed immediately so the customer walks away with proof.
-- **Auto-sync** — a small sync worker (runs on page load, on `online` event, and on a 30s interval) drains the queue by calling `process_sale` in order; successful entries are removed and their real receipt number is stored for reprint.
-- **Status indicator** — a small pill in the header shows `Online`, `Offline`, or `Syncing (N pending)` so the cashier always knows the state.
-- **Stock caveat** — offline sales cannot verify live stock, so we use the last cached quantity and clearly flag if the item was low at cache time. Overselling is reconciled when sync runs (server RPC is the source of truth).
-
-### What ships in this step
-
-To keep the change reviewable, this first pass delivers:
-
-1. PWA install + offline app shell (Layer A, complete).
-2. IndexedDB helper (`src/lib/offline-db.ts`) and the online/offline status pill in the header.
-3. Reference-data cache for products, categories, customers, and open shift, wired into POS so the terminal still loads offline.
-
-The pending-sales queue and auto-sync worker (the write side of Layer B) come next once you've confirmed the shell and read cache work well on your devices.
-
-### Technical notes
-
-- `vite-plugin-pwa` with `generateSW`, `injectRegister: null`, `devOptions.enabled: false`.
-- Registration wrapper `src/pwa/register.ts` guards against dev, iframes, `id-preview--*`, `preview--*`, `*.lovableproject.com`, `*.lovableproject-dev.com`, `beta.lovable.dev`, and `?sw=off`; unregisters existing SWs in those contexts.
-- IndexedDB via the tiny `idb` package (typed, no bundled polyfills).
-- No new backend changes yet — `process_sale` already accepts everything we need. When we add the write queue, we'll add a client-side idempotency key column to `sales` so retries can't double-post.
-
-Approve to proceed with steps 1–3.
+- Keep MariaDB connectivity in a standalone Node-side importer; do not bundle a MariaDB TCP driver into the Cloudflare Worker app runtime.
+- Use injected HTTP and persistence adapters so protocol tests never contact the supplied bridge or production data.
+- Add `GET /sync-state` to the bridge documentation as the secure read path required by the admin screen; only the backend calls it and holds its bearer token.
+- Create the MariaDB destination state schema as a deliverable; do not apply it to a real destination without explicit confirmation and connection details.
+- Update the app route, navigation, and server-side authorization using existing admin roles; expose no imported rows or secrets in the status screen.
+- Record the project architecture in `AGENTS.md` and keep `roadmap.md` current.
