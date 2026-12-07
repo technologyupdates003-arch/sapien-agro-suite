@@ -45,7 +45,7 @@ describe("syncSupabaseToMariaDb", () => {
     const { db, calls } = fakeDb();
 
     const results = await syncSupabaseToMariaDb({
-      supabase: client(fetcher),
+      source: client(fetcher),
       db,
       tables: ["items"],
       now: () => new Date("2026-12-07T00:00:00Z"),
@@ -71,7 +71,7 @@ describe("syncSupabaseToMariaDb", () => {
       )) as typeof fetch;
     const { db, calls } = fakeDb();
 
-    await syncSupabaseToMariaDb({ supabase: client(fetcher), db, tables: ["items"] });
+    await syncSupabaseToMariaDb({ source: client(fetcher), db, tables: ["items"] });
 
     const create = calls.find((c) => c.sql.includes("CREATE TABLE IF NOT EXISTS `items`"));
     expect(create?.sql).toContain("`extra`");
@@ -85,7 +85,7 @@ describe("syncSupabaseToMariaDb", () => {
     const { db, calls } = fakeDb();
 
     const results = await syncSupabaseToMariaDb({
-      supabase: client(fetcher),
+      source: client(fetcher),
       db,
       tables: ["items"],
     });

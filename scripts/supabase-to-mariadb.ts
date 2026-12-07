@@ -4,6 +4,10 @@
  * Usage:
  *   SUPABASE_URL=https://<project>.supabase.co \
  *   SUPABASE_SERVICE_ROLE_KEY=... \
+ *
+ *   — or, to pull through the app's export endpoint instead (service key
+ *   stays inside the app runtime):
+ *   LOVABLE_EXPORT_URL=https://<app-domain> LOVABLE_SYNC_TOKEN=... \
  *   MARIADB_HOST=127.0.0.1 MARIADB_PORT=3306 \
  *   MARIADB_USER=... MARIADB_PASSWORD=... MARIADB_DATABASE=... \
  *   npx tsx scripts/supabase-to-mariadb.ts
@@ -12,7 +16,12 @@
  * Never commit real credentials. See docs/SUPABASE_SYNC.md.
  */
 import { createPool } from "mysql2/promise";
-import { SupabaseRestClient, syncSupabaseToMariaDb } from "../src/bridge/supabase-sync";
+import { LovableExportClient } from "../src/bridge/lovable-export";
+import {
+  SupabaseRestClient,
+  syncSupabaseToMariaDb,
+  type RowSource,
+} from "../src/bridge/supabase-sync";
 
 const DEFAULT_TABLES = [
   "audit_logs",
@@ -56,10 +65,20 @@ function required(name: string): string {
   return value;
 }
 
-const supabase = new SupabaseRestClient({
-  url: required("SUPABASE_URL"),
-  serviceKey: required("SUPABASE_SERVICE_ROLE_KEY"),
-});
+let source: RowSource;
+if (process.env.LOVABLE_EXPORT_URL) {
+  source = new LovableExportClient({
+    baseUrl: process.env.LOVABLE_EXPORT_URL,
+    token: required("LOVABLE_SYNC_TOKEN"),
+  });
+  console.log(`Source: app export endpoint ${process.env.LOVABLE_EXPORT_URL}`);
+} else {
+  source = new SupabaseRestClient({
+    url: required("SUPABASE_URL"),
+    serviceKey: required("SUPABASE_SERVICE_ROLE_KEY"),
+  });
+  console.log("Source: Supabase REST (service role)");
+}
 
 const port = Number(process.env.MARIADB_PORT ?? "3306");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -85,7 +104,7 @@ const tableList = tables.length > 0 ? tables : DEFAULT_TABLES;
 
 try {
   const results = await syncSupabaseToMariaDb({
-    supabase,
+    source,
     db: pool,
     tables: tableList,
     tablePrefix: process.env.SUPABASE_TABLE_PREFIX ?? "sb_",

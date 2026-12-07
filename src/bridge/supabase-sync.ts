@@ -18,7 +18,18 @@ export function assertSafeIdentifier(name: string): string {
   return name;
 }
 
-export class SupabaseRestClient {
+export interface SyncBatch {
+  rows: Row[];
+  cursorOut: string | null;
+  hasMore: boolean;
+}
+
+/** Any paginated read-only row source the sync engine can pull from. */
+export interface RowSource {
+  fetchBatch(table: string, cursor: string | null, limit: number): Promise<SyncBatch>;
+}
+
+export class SupabaseRestClient implements RowSource {
   private readonly baseUrl: string;
   private readonly key: string;
   private readonly fetcher: typeof fetch;
@@ -56,6 +67,17 @@ export class SupabaseRestClient {
     const payload: unknown = await response.json();
     if (!Array.isArray(payload)) throw new Error(`Supabase returned a non-array for ${table}.`);
     return payload as Row[];
+  }
+
+  /** RowSource adapter: offset pagination exposed as an opaque cursor. */
+  async fetchBatch(table: string, cursor: string | null, limit: number): Promise<SyncBatch> {
+    const offset = cursor === null ? 0 : Number(cursor);
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error(`Invalid sync cursor for ${table}: ${cursor}`);
+    }
+    const rows = await this.fetchPage(table, offset, limit);
+    const hasMore = rows.length === limit;
+    return { rows, cursorOut: hasMore ? String(offset + rows.length) : null, hasMore };
   }
 }
 
@@ -116,7 +138,7 @@ export interface TableSyncResult {
 }
 
 export interface SupabaseToMariaDbOptions {
-  supabase: SupabaseRestClient;
+  source: RowSource;
   db: Queryable;
   tables: string[];
   /** Prefix applied to destination table names (e.g. "sb_" → sb_sales). */
@@ -167,12 +189,12 @@ async function upsertChunk(
 export async function syncSupabaseToMariaDb(
   options: SupabaseToMariaDbOptions,
 ): Promise<TableSyncResult[]> {
-  const { supabase, db, tables } = options;
+  const { source, db, tables } = options;
   const tablePrefix = options.tablePrefix ?? "";
   if (tablePrefix && !/^[a-z][a-z0-9_]{0,20}$/.test(tablePrefix)) {
     throw new Error("tablePrefix must be a lowercase SQL identifier fragment.");
   }
-  const pageSize = options.pageSize ?? supabase.pageSize;
+  const pageSize = options.pageSize ?? 1000;
   const now = options.now ?? (() => new Date());
   const stateStore = new SupabaseSyncStateStore(db);
   await stateStore.ensureSchema();
@@ -197,9 +219,10 @@ export async function syncSupabaseToMariaDb(
     try {
       // Ensure the destination table exists once we know the column set.
       let columns: string[] | null = null;
-      let offset = 0;
+      let cursor: string | null = null;
       for (;;) {
-        const rows = await supabase.fetchPage(table, offset, pageSize);
+        const batch = await source.fetchBatch(table, cursor, pageSize);
+        const rows = batch.rows;
         if (rows.length === 0) break;
 
         const keys = unionKeys(rows);
@@ -226,8 +249,11 @@ export async function syncSupabaseToMariaDb(
 
         await upsertChunk(db, destTable, columns, rows);
         total += rows.length;
-        offset += rows.length;
-        if (rows.length < pageSize) break;
+        cursor = batch.cursorOut;
+        if (batch.hasMore && cursor === null) {
+          throw new Error(`Row source for ${table} reported has_more without a cursor.`);
+        }
+        if (!batch.hasMore) break;
       }
 
       state.status = "complete";
