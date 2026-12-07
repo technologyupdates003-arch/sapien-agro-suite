@@ -39,10 +39,12 @@ function parseAckStatus(value: unknown, expectedBatchId: string): BatchStatus {
   if (!isRecord(value) || typeof value.batch_id !== "string" || value.batch_id !== expectedBatchId) {
     throw new BridgeImportError("Bridge returned an invalid batch status response.");
   }
-  if (value.ack_status !== "received" && value.ack_status !== "applied" && value.ack_status !== "failed") {
+  // Un-acknowledged batches report ack_status: null — treat as "received".
+  const ack = value.ack_status === null ? "received" : value.ack_status;
+  if (ack !== "received" && ack !== "applied" && ack !== "failed") {
     throw new BridgeImportError("Bridge returned an unsupported batch acknowledgement status.");
   }
-  const status: BatchStatus = { batch_id: value.batch_id, ack_status: value.ack_status };
+  const status: BatchStatus = { batch_id: value.batch_id, ack_status: ack };
   if (typeof value.detail === "string") status.detail = value.detail.slice(0, 1000);
   return status;
 }
@@ -153,7 +155,10 @@ export class HttpBridgeClient implements BridgeApi {
         throw new BridgeImportError(`Bridge endpoint returned HTTP ${response.status}.`);
       }
       try {
-        return await response.json();
+        const payload: unknown = await response.json();
+        // Bridge v1 wraps successful payloads in a { data: ... } envelope.
+        if (isRecord(payload) && "data" in payload) return payload.data;
+        return payload;
       } catch {
         throw new BridgeImportError("Bridge endpoint returned invalid JSON.");
       }

@@ -1,25 +1,27 @@
-export type MutationTracking = "append_only" | "updated_at" | "created_at_only" | "snapshot" | "none";
-
-export interface BridgeField {
-  name: string;
-  data_type: string;
-  nullable: boolean;
-  max_length?: number;
-  precision?: number;
-  scale?: number;
-}
+export type MutationTracking =
+  | "append_only"
+  | "updated_at"
+  | "created_at"
+  | "created_at_only"
+  | "snapshot"
+  | "none";
 
 export interface BridgeTable {
   name: string;
-  fields: BridgeField[];
+  /** Approved column names exactly as exported by the bridge. */
+  fields: string[];
   depends_on: string[];
   mutation_tracking: MutationTracking;
+  cursor_column?: string;
 }
 
 export interface BridgeManifest {
   contract_version: "1.0.0";
+  api_version?: string;
+  generated_at?: string;
   tables: BridgeTable[];
   limits: {
+    default_batch_size?: number;
     max_batch_size: number;
   };
 }
@@ -41,12 +43,24 @@ export interface BatchStatus {
 
 export interface BridgeApi {
   getManifest(): Promise<BridgeManifest>;
-  getExport(tableName: string, cursor: string | null, limit: number, requestId: string): Promise<BridgeBatch>;
+  getExport(
+    tableName: string,
+    cursor: string | null,
+    limit: number,
+    requestId: string,
+  ): Promise<BridgeBatch>;
   getBatchStatus(batchId: string): Promise<BatchStatus>;
   acknowledge(batchId: string, ackStatus: AckStatus, detail?: string): Promise<BatchStatus>;
 }
 
-export type SyncStatus = "pending" | "fetching" | "applying" | "awaiting_ack" | "failed" | "blocked" | "complete";
+export type SyncStatus =
+  | "pending"
+  | "fetching"
+  | "applying"
+  | "awaiting_ack"
+  | "failed"
+  | "blocked"
+  | "complete";
 
 export interface BridgeSyncState {
   tableName: string;
