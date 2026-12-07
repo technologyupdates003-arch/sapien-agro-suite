@@ -26,6 +26,10 @@ so re-running is always safe.
 
 ## Run on the server
 
+Two source modes — the runner picks automatically:
+
+**A. Direct Supabase REST** (needs the service role key):
+
 ```bash
 cd ~/sapien-agro-suite
 export PATH=/opt/alt/alt-nodejs22/root/usr/bin:$PATH
@@ -35,6 +39,16 @@ export SUPABASE_SERVICE_ROLE_KEY="<service-role-secret>"   # NOT the anon key
 export MARIADB_HOST=127.0.0.1 MARIADB_PORT=3306
 export MARIADB_USER=... MARIADB_PASSWORD=... MARIADB_DATABASE=...
 
+npx tsx scripts/supabase-to-mariadb.ts
+```
+
+**B. Through the app's export endpoint** (service key stays inside the app
+runtime — preferred when Lovable hosts the Supabase integration):
+
+```bash
+export LOVABLE_EXPORT_URL="https://<app-domain>"
+export LOVABLE_SYNC_TOKEN="<shared-secret>"   # must equal SYNC_EXPORT_TOKEN server-side
+# SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not needed in this mode
 npx tsx scripts/supabase-to-mariadb.ts
 ```
 
